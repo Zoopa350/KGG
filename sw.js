@@ -1,5 +1,5 @@
 // Service Worker: hält die App offline verfügbar. Version wird beim Build gesetzt.
-const CACHE = 'kgg-20261208-145755';
+const CACHE = 'kgg-20261215-132124';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
