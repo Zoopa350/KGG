@@ -1,0 +1,1180 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>KGG Übungsbatterie</title>
+<meta name="claude:search" content="Offline-App zur Übungsbatterie der gerätegestützten Krankengymnastik (KGG): Patientenziele und SMART-Ziele nach Vorlagen erfassen, Übungsfinder mit Krankheitsbild, Phase, Irritierbarkeit und Abschnitt schlägt passende Übungen je Ziel vor, Trainingsplan als ausfüllbares PDF mit Übungsbeschreibungen, dazu Befundbogen als PDF. Schwarz-blau-weiße Oberfläche mit Logo und Reitern; liest die Excel-Datei direkt ein.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="KGG Übungen">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0a0a0a">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+/* VOICE  klinisches Arbeitswerkzeug für die Therapiefläche: ruhig, dicht, eindeutig
+   IDEA   Übungskartei im Look des Praxislogos: schwarzer Ring, blaue Fläche, weiße Figur
+   PICTURE Übungsfinder: blaues Filteretikett mit großer Trefferzahl, darunter Karten mit Phasenleiste (P1–P4) und Ampel der Irritierbarkeit
+   COLOUR weiß, Tinte fast schwarz, Logo-Blau #00b4d2 als Akzent, Schwarz für das Kopfband, Ampelfarben nur für Schmerz/Irritierbarkeit
+   TYPE   Systemschrift (Segoe UI / San Francisco), 800 für Titel und Nummern
+   LAYOUT schwarzes Band mit Logo und Reitern; darunter volle Breite bis 1240px; ab 900px Karten zweispaltig */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0a0d0e);--ink:light-dark(#0d1214,#e9f1f3);--mute:light-dark(#55636a,#9db0b6);
+--line:light-dark(#dce5e8,#223036);--card:light-dark(#ffffff,#10181b);--soft:light-dark(#f3f8f9,#141f23);
+--em:#00b4d2;--emd:light-dark(#00788f,#4fd0e6);--band:#0a0a0a;--bandink:#ffffff;
+--rose:light-dark(#dff5fa,#0d2a31);--roseink:light-dark(#00374a,#d4f3f9);
+--warnbg:light-dark(#ffe1e6,#3a1f28);--warnink:light-dark(#5b1a2c,#ffd6e0);
+--p1:light-dark(#dcf4f9,#0f3640);--p2:light-dark(#98e0ee,#17596a);--p3:light-dark(#00b4d2,#1f8fa8);--p4:light-dark(#006277,#5fd6eb);
+--hoch:#d63c3c;--mittel:#e6a700;--niedrig:#18a05e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%;scroll-padding-top:120px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI Variable Text","Segoe UI",Roboto,sans-serif;overflow-x:clip}
+button,select,input{font:inherit;color:inherit}
+.wrap{max-width:1240px;margin:0 auto;padding-left:max(16px,4vw,env(safe-area-inset-left));padding-right:max(16px,4vw,env(safe-area-inset-right))}
+header{background:var(--band);color:var(--bandink);position:sticky;top:0;z-index:20;padding-top:env(safe-area-inset-top)}
+.top{display:flex;align-items:center;gap:16px;padding-top:12px;padding-bottom:6px;flex-wrap:wrap}
+.top h1{font-size:22px;line-height:1.1;margin:0;font-weight:800;letter-spacing:-.02em;flex:1}
+.logo{width:52px;height:52px;flex:none;border-radius:50%;display:block}
+.logo[src=""]{display:none}
+header{border-bottom:4px solid var(--em)}
+.top small{font-weight:400;opacity:.8;font-size:13px;display:block}
+.hbtn{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:10px;min-height:40px;padding:6px 12px;cursor:pointer;font-size:14px}
+.hbtn:hover{background:rgba(255,255,255,.24)}
+nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding-bottom:0}
+nav::-webkit-scrollbar{display:none}
+nav a{flex:none;color:#fff;text-decoration:none;padding:10px 14px;border-radius:10px 10px 0 0;font-weight:600;font-size:15px;opacity:.85;min-height:44px;display:flex;align-items:center;gap:6px}
+nav a:hover{opacity:1;background:rgba(255,255,255,.1)}
+nav a.on{background:var(--em);color:#fff;opacity:1}
+.cnt{background:#fff;color:#0a0a0a;border-radius:99px;font-size:12px;padding:0 7px;font-weight:800}
+main{padding-top:24px;padding-bottom:64px}
+h2{font-size:clamp(28px,4vw,40px);line-height:1.05;letter-spacing:-.02em;margin:0 0 8px;font-weight:800;text-wrap:balance}
+h3{font-size:20px;margin:0 0 8px;line-height:1.2}
+.lead{color:var(--mute);max-width:75ch;margin:0 0 20px}
+.tip{background:var(--soft);border-left:4px solid var(--em);padding:10px 14px;border-radius:0 8px 8px 0;margin:0 0 20px;max-width:90ch}
+/* Filteretikett */
+.label{background:var(--rose);color:var(--roseink);border-radius:16px;padding:18px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;align-items:end}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.fld label{display:block;font-size:13px;font-weight:600;margin-bottom:4px}
+select,input[type=search]{width:100%;min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card)}
+.label select{border-color:color-mix(in srgb,var(--roseink) 30%,transparent)}
+select:focus-visible,input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--em);outline-offset:2px}
+.hits{text-align:right}
+.hits b{display:block;font-size:clamp(48px,7vw,76px);line-height:.9;font-weight:800;letter-spacing:-.03em}
+.hits span{font-size:14px}
+.fact{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;align-items:center}
+.btn{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:8px 14px;cursor:pointer;font-weight:600}
+.btn:hover{border-color:var(--em)}
+a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
+.btn.pri{background:var(--emd);border-color:var(--emd);color:#fff}
+:root[data-theme=dark] .btn.pri{color:#04140d}
+.check{margin-top:16px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--soft)}
+.phinfo{margin-top:16px;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.phinfo summary{cursor:pointer;padding:12px 16px;font-weight:600;background:var(--soft);min-height:44px}
+.phinfo .in{padding:4px 16px 14px}
+/* Karten */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr));gap:14px;margin-top:20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.ch{display:flex;gap:12px;align-items:flex-start}
+.nr{font-weight:800;font-size:15px;background:var(--ink);color:var(--bg);border-radius:8px;padding:3px 8px;flex:none;letter-spacing:.02em}
+.ch h3{flex:1;margin:0;font-size:19px;cursor:pointer}
+.ch h3:hover{color:var(--emd)}
+.meta{display:flex;gap:10px 16px;flex-wrap:wrap;align-items:center;font-size:14px}
+.chip{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:1px 9px;font-size:13px;font-weight:600;white-space:nowrap}
+.ph{display:inline-flex;gap:2px;vertical-align:middle}
+.ph i{font-style:normal;font-size:11px;font-weight:800;width:26px;text-align:center;padding:2px 0;background:var(--soft);color:var(--mute);border-radius:4px}
+.ph i.p1{background:var(--p1);color:var(--ink)}.ph i.p2{background:var(--p2);color:#06281b}.ph i.p3{background:var(--p3);color:#04140d}.ph i.p4{background:var(--p4);color:#fff}
+.irr{display:inline-flex;gap:4px;align-items:center;font-size:13px}
+.irr i{width:12px;height:12px;border-radius:50%;border:2px solid var(--line);display:inline-block}
+.irr i.hoch{background:var(--hoch);border-color:var(--hoch)}.irr i.mittel{background:var(--mittel);border-color:var(--mittel)}.irr i.niedrig{background:var(--niedrig);border-color:var(--niedrig)}
+dl.kv{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 14px;margin:0;font-size:15px}
+dl.kv dt{color:var(--mute);font-size:13px;font-weight:600;padding-top:2px;max-width:11em}
+dl.kv dd{margin:0}
+.ln{border:0;background:none;padding:0;color:var(--emd);font-weight:600;cursor:pointer;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px}
+.ln.src{font-weight:400}
+.cf{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:auto;padding-top:6px}
+.add{min-height:40px;border-radius:10px;border:1px solid var(--emd);background:none;color:var(--emd);font-weight:600;padding:6px 12px;cursor:pointer}
+.add.in{background:var(--emd);color:#fff}
+:root[data-theme=dark] .add.in{color:#04140d}
+.empty{padding:40px 16px;text-align:center;color:var(--mute);border:2px dashed var(--line);border-radius:14px;margin-top:20px}
+/* Tabellen */
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{text-align:left;font-size:13px;color:var(--mute);font-weight:600;border-bottom:2px solid var(--ink);padding:8px;vertical-align:bottom;white-space:nowrap}
+th.s{cursor:pointer}th.s:hover{color:var(--ink)}
+td{border-bottom:1px solid var(--line);padding:9px 8px;vertical-align:top}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
+td.k{font-weight:800;white-space:nowrap}
+.bar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;align-items:end}
+.bar .fld{flex:1 1 170px}
+.bar .fld.wide{flex:3 1 260px}
+.n{color:var(--mute);font-size:14px;margin:0 0 10px}
+/* Krankheitsbilder */
+.kb{display:grid;grid-template-columns:300px minmax(0,1fr);gap:24px;align-items:start}
+.kblist{position:sticky;top:130px;max-height:calc(100vh - 150px);overflow:auto;border:1px solid var(--line);border-radius:14px;padding:8px}
+.kblist button{display:block;width:100%;text-align:left;border:0;background:none;padding:9px 10px;border-radius:8px;cursor:pointer;font-size:15px;line-height:1.3}
+.kblist button:hover{background:var(--soft)}
+.kblist button.on{background:var(--emd);color:#fff;font-weight:600}
+:root[data-theme=dark] .kblist button.on{color:#04140d}
+.kbsel{display:none;margin-bottom:12px}
+.phase{border:1px solid var(--line);border-radius:14px;margin-bottom:14px;overflow:hidden;background:var(--card)}
+.phase>.hd{display:flex;gap:12px;align-items:center;padding:12px 16px;background:var(--soft);flex-wrap:wrap}
+.phase>.hd b{font-size:22px;font-weight:800}
+.phase>.bd{padding:14px 16px;display:grid;gap:10px}
+.warn{background:var(--warnbg);color:var(--warnink);border-radius:10px;padding:10px 12px}
+.secs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.sec{border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.sec h4{margin:0 0 4px;font-size:13px;color:var(--mute)}
+/* ADL */
+.adl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:14px}
+.exl{list-style:none;margin:6px 0 0;padding:0;font-size:15px}
+.exl li{padding:3px 0;border-top:1px solid var(--line)}
+/* Legende */
+.lg{margin-bottom:34px}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+/* Plan */
+.plan{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.pcol{border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--card)}
+.pcol h3 span{font-size:14px;color:var(--mute);font-weight:400}
+.pcol h3 span.over{color:var(--hoch);font-weight:600}
+.pi{border-top:1px solid var(--line);padding:8px 0}
+.pr{display:flex;gap:8px;align-items:center}
+.pf{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:8px;margin-top:6px}
+.pf label{font-size:12px;color:var(--mute);font-weight:600}
+.pf input,.gl input{display:block;width:100%;min-height:38px;font-size:15px;border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:var(--card);color:var(--ink);font-weight:400}
+.goals{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px 20px;margin-bottom:16px;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--soft)}
+.goals h3{font-size:16px}
+.gl{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+.gl span{width:18px;color:var(--mute)}
+.goals ol{margin:0;padding-left:20px}.goals li{margin:2px 0}
+.pf .pd{grid-column:1/-1}
+.pf textarea,.gtxt textarea{display:block;width:100%;font:inherit;font-size:15px;border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:var(--card);color:var(--ink);resize:vertical}
+/* Ziele im Übungsfinder */
+.goalbox{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:14px 22px;margin:0 0 16px;padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--soft)}
+.goalbox h3{font-size:17px;margin-bottom:10px}.goalbox h3 small{display:block;font-size:12.5px;font-weight:400;color:var(--mute)}
+.pzr{display:flex;gap:8px;align-items:center;margin-bottom:8px}.pzr>b{width:18px;color:var(--mute)}.pzr .fld{flex:1}
+.ge{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:10px 12px;margin-bottom:10px}
+.geh{display:flex;gap:8px;align-items:center}.geh b{color:var(--mute)}.geh select{flex:1}
+.sent{margin:10px 0 4px;line-height:2.5;font-size:16px}
+.sent>span{vertical-align:middle}
+.tok{display:inline-block;vertical-align:middle;margin:0 2px}
+.tok input{min-height:40px;font-size:16px;border:1px solid var(--emd);border-radius:8px;padding:4px 8px;background:var(--rose);color:var(--ink)}
+.tok.num input{width:5.8em}.tok.mid input{width:12em}.tok.wide{display:block}.tok.wide input{width:100%}
+.gn{display:block;color:var(--mute);font-size:12.5px;margin-top:4px;line-height:1.35}
+.gtxt{display:block;margin-top:8px;font-size:12.5px;font-weight:600;color:var(--mute)}.gtxt span{font-weight:400}
+.sent0{background:var(--soft);border-radius:8px;padding:8px 10px;margin:0 0 10px}.tk{background:var(--rose);color:var(--roseink);border-radius:5px;padding:0 5px;font-weight:600}
+/* Eingabefeld mit Liste */
+.cbw{position:relative;display:block}.tok .cbw{display:inline-block}
+.cbi{width:100%;min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:8px 34px 8px 10px;background:var(--card);color:var(--ink)}
+.tok .cbi{padding-right:8px}
+.cbx{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:30px;height:30px;border:0;background:none;color:var(--mute);font-size:20px;cursor:pointer;border-radius:8px}
+.tok .cbx{display:none}
+.cbl{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:40;margin:0;padding:4px;list-style:none;max-height:min(320px,45vh);overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.18);min-width:14em}
+.cbl li{padding:10px 12px;border-radius:8px;cursor:pointer;font-size:15px;line-height:1.3}
+.cbl li:hover,.cbl li.hi{background:var(--rose);color:var(--roseink)}
+.cbl li.none{color:var(--mute);cursor:default;font-size:13px}
+.label .cbi{border-color:color-mix(in srgb,var(--roseink) 30%,transparent)}
+/* Ansicht nach Ziel */
+.vchips{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.vc{min-height:40px;border:1px solid var(--line);border-radius:99px;background:var(--card);padding:6px 14px;cursor:pointer;font-weight:600;font-size:14px}
+.vc span{color:var(--mute);font-weight:400;margin-left:4px}
+.vc.on{background:var(--emd);border-color:var(--emd);color:#fff}.vc.on span{color:#e5f7fb}
+.gbs{display:flex;gap:6px;flex-wrap:wrap}
+.gbad{background:var(--rose);color:var(--roseink);border-radius:99px;padding:2px 10px;font-size:12.5px;font-weight:700}
+@media(max-width:900px){.goalbox{grid-template-columns:minmax(0,1fr)}}
+.pi .t{flex:1;font-size:15px}
+.pi .t small{display:block;color:var(--mute);font-size:13px}
+.ib{min-width:36px;min-height:36px;border:1px solid var(--line);border-radius:8px;background:var(--card);cursor:pointer}
+.pi select{width:auto;min-height:36px;padding:4px 6px;font-size:14px}
+/* Modal */
+dialog{border:0;border-radius:18px;padding:0;width:min(760px,calc(100vw - 24px));max-height:calc(100dvh - 40px);background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(5,15,10,.55)}
+.mh{position:sticky;top:0;background:var(--card);display:flex;gap:12px;align-items:flex-start;padding:16px 18px;border-bottom:1px solid var(--line);z-index:1}
+.mh h3{flex:1;margin:0;font-size:22px}
+.mb{padding:16px 18px 22px}
+.x{min-width:44px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--soft);cursor:pointer;font-size:20px;line-height:1}
+.toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:99;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+footer{border-top:1px solid var(--line);color:var(--mute);font-size:13px;padding-top:16px;padding-bottom:max(24px,env(safe-area-inset-bottom))}
+footer .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+footer .row span{flex:1 1 300px}
+.hl{animation:hl 1.6s ease-out}
+@keyframes hl{from{background:var(--rose)}to{background:transparent}}
+@media (prefers-reduced-motion:reduce){.hl{animation:none}.toast{transition:none}}
+@media(max-width:1320px){nav{gap:0}nav a{padding:10px 9px;font-size:14px}}
+@media(max-width:1130px){nav a{padding:10px 6px;font-size:13px}}
+@media(max-width:900px){.kb{grid-template-columns:minmax(0,1fr)}.kbside{display:none}.kbsel{display:block}.plan{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){.label{grid-template-columns:minmax(0,1fr)}.hits{text-align:left;display:flex;align-items:baseline;gap:10px}.hits b{display:inline}.secs{grid-template-columns:minmax(0,1fr)}dl.kv{grid-template-columns:minmax(0,1fr)}dl.kv dt{padding-top:6px}
+table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{border:0;padding:3px 0}.stack td[data-l]::before{content:attr(data-l);display:block;font-size:12px;color:var(--mute);font-weight:600}.stack td:empty{display:none}.top h1{font-size:19px}}
+@media print{header nav,.hbtn,.label select,.fact,.add,.cf .add,footer,.bar,.ib,.pi select{display:none!important}header{position:static;background:none;color:#000}body{font-size:12px}.card,.phase,.pcol{break-inside:avoid}.label{background:none;border:1px solid #999}dialog{display:none}.cards{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap top">
+    <img class="logo" src="data:image/png;base64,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" alt="Logo">
+    <h1>KGG Übungsbatterie<small id="stand">Daten werden geladen …</small></h1>
+    <button class="hbtn" id="bPrint" type="button">Drucken</button>
+    <button class="hbtn" id="bImport" type="button">Excel laden</button>
+    <input type="file" id="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+  </div>
+  <div class="wrap"><nav id="nav">
+    <a href="#finder" data-v="finder">Übungsfinder</a>
+    <a href="#tests" data-v="tests">Test-Finder</a>
+    <a href="#batterie" data-v="batterie">Übungsbatterie</a>
+    <a href="#krankheitsbilder" data-v="krankheitsbilder">Krankheitsbilder</a>
+    <a href="#phasentests" data-v="phasentests">Phasentests</a>
+    <a href="#adl" data-v="adl">ADL-Ziele</a>
+    <a href="#befundziele" data-v="befundziele" id="navBz">Befundziele</a>
+    <a href="#legende" data-v="legende">Steuerung &amp; Legende</a>
+    <a href="#quellen" data-v="quellen">Quellen</a>
+    <a href="#plan" data-v="plan">Mein Plan <span class="cnt" id="pc">0</span></a>
+  </nav></div>
+</header>
+<main class="wrap" id="view"><p class="lead">Die Excel-Daten werden eingelesen …</p></main>
+<footer class="wrap"><div class="row">
+  <span id="src">Datenbasis: zentrale Excel-Datei.</span>
+  <button class="btn" id="bReset" type="button" hidden>Zentrale Daten wiederherstellen</button>
+</div></footer>
+<dialog id="dlg"><div class="mh"><div id="dh" style="flex:1;display:flex;gap:12px;align-items:flex-start"></div><button class="x" type="button" id="dx" aria-label="Schließen">×</button></div><div class="mb" id="db"></div></dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const XLSX='uebungsbatterie.xlsx';/* liegt neben index.html im GitHub-Repository */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS={get(k,d){try{const v=localStorage.getItem('kgg.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('kgg.'+k,JSON.stringify(v));return true}catch(e){return false}},del(k){try{localStorage.removeItem('kgg.'+k)}catch(e){}}};
+const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),2200)};
+
+/* ---------- XLSX lesen (ZIP + XML, ohne Bibliothek) ---------- */
+function unzip(buf){
+  const dv=new DataView(buf);let e=buf.byteLength-22;
+  while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;
+  if(e<0)throw new Error('Keine gültige .xlsx-Datei');
+  const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);const td=new TextDecoder(),files={};
+  for(let i=0;i<n;i++){
+    const method=dv.getUint16(p+10,true),cs=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),off=dv.getUint32(p+42,true);
+    const name=td.decode(new Uint8Array(buf,p+46,nl));
+    const lnl=dv.getUint16(off+26,true),lxl=dv.getUint16(off+28,true);
+    files[name]={method,data:new Uint8Array(buf,off+30+lnl+lxl,cs)};p+=46+nl+xl+cl;
+  }
+  return files;
+}
+async function ztext(f){
+  if(!f)return '';
+  if(f.method===0)return new TextDecoder().decode(f.data);
+  if(typeof DecompressionStream==='undefined')throw new Error('Dieser Browser kann .xlsx nicht entpacken (bitte aktuellen Browser nutzen).');
+  return await new Response(new Blob([f.data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+}
+const xml=t=>new DOMParser().parseFromString(t,'application/xml');
+const tags=(n,t)=>Array.from(n.getElementsByTagNameNS('*',t));
+const colIdx=r=>{let c=0;for(const ch of r.replace(/\d+/g,''))c=c*26+ch.charCodeAt(0)-64;return c-1};
+async function parseXlsx(buf){
+  const z=unzip(buf);
+  const ss=tags(xml(await ztext(z['xl/sharedStrings.xml'])),'si').map(si=>tags(si,'t').filter(t=>t.parentNode.localName!=='rPh').map(t=>t.textContent).join(''));
+  const wb=xml(await ztext(z['xl/workbook.xml'])),rel=xml(await ztext(z['xl/_rels/workbook.xml.rels']));
+  const tgt={};tags(rel,'Relationship').forEach(r=>tgt[r.getAttribute('Id')]=r.getAttribute('Target'));
+  const sheets={__dv:{}};
+  for(const s of tags(wb,'sheet')){
+    const rid=s.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id')||s.getAttribute('r:id');
+    let path=(tgt[rid]||'').replace(/^\/?xl\//,'').replace(/^\//,'');
+    const doc=xml(await ztext(z['xl/'+path]));const rows=[];
+    for(const c of tags(doc,'c')){
+      const ref=c.getAttribute('r');if(!ref)continue;
+      const ri=parseInt(ref.replace(/[A-Z]+/,''),10)-1,ci=colIdx(ref),t=c.getAttribute('t');
+      let v='';const vn=tags(c,'v')[0];
+      if(t==='s')v=vn?ss[+vn.textContent]??'':'';
+      else if(t==='inlineStr')v=tags(c,'t').map(x=>x.textContent).join('');
+      else v=vn?vn.textContent:'';
+      if(v==='')continue;
+      (rows[ri]=rows[ri]||[])[ci]=v;
+    }
+    for(let i=0;i<rows.length;i++)rows[i]=rows[i]||[];
+    sheets[s.getAttribute('name')]=rows;
+    /* Datenüberprüfungen (Dropdown-Quellen), auch im Excel-2010-Format x14 */
+    sheets.__dv[s.getAttribute('name')]=tags(doc,'dataValidation').map(d=>{
+      const f=tags(d,'formula1')[0];const sq=d.getAttribute('sqref')||(tags(d,'sqref')[0]||{}).textContent||'';
+      return{sqref:sq,f1:f?f.textContent:''};
+    }).filter(d=>d.sqref&&d.f1);
+  }
+  /* Speicherdatum der Excel: entscheidet, ob die zentrale oder eine lokal geladene Fassung neuer ist */
+  const md=(await ztext(z['docProps/core.xml'])).match(/<dcterms:modified[^>]*>([^<]+)</);sheets.__mod=md?Date.parse(md[1])||0:0;
+  return sheets;
+}
+
+/* ---------- Datenmodell ---------- */
+let M=null;
+const c=(r,i)=>((r||[])[i]??'').toString().trim();
+const split=s=>s.split(/\s*,\s*/).filter(Boolean);
+const FK=['nr','name','abs','ziel','phase','irr','kb','region','muster','equip','dos','adl','ausf','komp','regpro','evid','zart','bew','kurz'];
+const FKEYS=['kb','phase','irr','abs'];
+function table(rows){const h=rows[0]||[];return{h,r:rows.slice(1).filter(r=>r.some(x=>x))}}
+function build(S){
+  const need=['Übungsbatterie'];for(const n of need)if(!S[n])throw new Error('Blatt „'+n+'“ fehlt in der Excel-Datei.');
+  const ub=table(S['Übungsbatterie']);
+  const ex=ub.r.filter(r=>c(r,0)).map(r=>{const o={};FK.forEach((k,i)=>o[k]=c(r,i));return o});
+  const exMap=Object.fromEntries(ex.map(e=>[e.nr,e]));
+  const fs=S['Übungsfinder']||[];
+  const dd=S['Dropdown-Optionen']||[];
+  const adlT=table(S['ADL-Ziele']||[]);
+  const adl=adlT.r.map(r=>({name:c(r,0),anf:c(r,1),muster:c(r,2),ex:c(r,3),check:c(r,4)}));
+  /* Filterfelder im Übungsfinder anhand ihrer Beschriftung finden (Reihenfolge egal) */
+  const KEYS=[['kb',/krankheit/i],['phase',/phase/i],['irr',/irrit/i],['abs',/abschnitt/i],['adl',/adl/i],['ziel',/befund/i],['bew',/gelenk|bewegung/i]];
+  const field={};
+  for(let i=0;i<Math.min(fs.length,20);i++){const l=c(fs[i],0);if(!l||l.length>40||!c(fs[i],1))continue;for(const[k,rx]of KEYS)if(!field[k]&&rx.test(l)){field[k]={row:i,label:l,def:c(fs[i],1)};break}}
+  KEYS.slice(0,5).forEach(([k],j)=>{if(!field[k])field[k]={row:3+j,label:c(fs[3+j],0),def:c(fs[3+j],1)}});
+  /* Auswahllisten wie in Excel: aus der Datenüberprüfung der Filterzelle (Spalte B) */
+  const inRef=(sq,cell)=>sq.split(/\s+/).some(p=>{const[a,b]=p.split(':');if(!b)return a===cell;const r=x=>+x.replace(/\D/g,''),cc=colIdx;return colIdx(cell)>=cc(a)&&colIdx(cell)<=cc(b)&&r(cell)>=r(a)&&r(cell)<=r(b)});
+  const rangeVals=f=>{
+    f=f.trim().replace(/^=/,'');
+    if(/^".*"$/.test(f))return split(f.slice(1,-1));
+    const m=f.match(/^(?:'((?:[^']|'')+)'|([^'!]+))!\$?([A-Z]+)\$?(\d+)(?::\$?([A-Z]+)\$?(\d+))?$/);if(!m)return null;
+    const rows=S[(m[1]||m[2]).replace(/''/g,"'")];if(!rows)return null;
+    const c1=colIdx(m[3]),c2=m[5]?colIdx(m[5]):c1,r1=+m[4]-1,r2=m[6]?+m[6]-1:r1,a=[];
+    for(let r=r1;r<=r2;r++)for(let k=c1;k<=c2;k++){const v=c(rows[r],k);if(v)a.push(v)}
+    return a.length?a:null;
+  };
+  const dvFor=row=>{const cell='B'+(row+1);for(const d of((S.__dv||{})['Übungsfinder']||[]))if(inRef(d.sqref,cell))return rangeVals(d.f1);return null};
+  /* Ersatz, falls keine Datenüberprüfung vorhanden: Spalten von „Dropdown-Optionen“ am Inhalt erkennen */
+  const cols=[];for(let i=0;i<12;i++){const a=dd.map(r=>c(r,i)).filter(Boolean);if(a.length)cols.push(a)}
+  const HC={};HC.phase=cols.find(a=>a.includes('P1'));HC.irr=cols.find(a=>a.includes('hoch'));HC.abs=cols.find(a=>a.includes('HT')||a.includes('WU'));
+  HC.adl=cols.find(a=>a.some(v=>adl.some(x=>x.name===v)));HC.kb=cols.find(a=>![HC.phase,HC.irr,HC.abs,HC.adl].includes(a));
+  HC.ziel=cols.find(a=>a.includes('Koordination')&&a.includes('Kraft'));HC.bew=cols.find(a=>a.includes('Knie Extension'));
+  const opt={};for(const[k]of KEYS){const v=(field[k]&&dvFor(field[k].row))||HC[k];opt[k]=v||(k==='ziel'||k==='bew'?null:['alle'])}
+  if(!ex.some(e=>e.zart||e.bew)){opt.ziel=null;opt.bew=null}
+  const bzT=table(S['Befundziele']||[]);const bi=re=>bzT.h.findIndex(h=>re.test(h||''));
+  const BI={nr:bi(/^nr/i),vor:bi(/vorlage/i),aus:bi(/auswahl/i),mess:bi(/messung/i),check:bi(/verlauf/i),dos:bi(/dosierung/i),bsp:bi(/beispiel/i)};
+  const bv=(r,k)=>BI[k]>=0?c(r,BI[k]):'';
+  const bz=bzT.r.filter(r=>c(r,0)).map(r=>({name:c(r,0),nr:bv(r,'nr'),vor:bv(r,'vor'),aus:bv(r,'aus'),mess:bv(r,'mess'),check:bv(r,'check'),dos:bv(r,'dos'),smart:bv(r,'bsp')}));
+  const kbT=table(S['Krankheitsbilder']||[]);
+  const tT=table(S['Phasentests']||[]);
+  const qT=table(S['Quellen']||[]);
+  const atT=table(S[Object.keys(S).find(n=>/^Tests & Frage/.test(n))]||[]);const ai=re=>atT.h.findIndex(h=>re.test(h||''));
+  const AI=[/^name/i,/^art/i,/krankheit/i,/^ziele/i,/region/i,/wof/i,/dauer/i,/einordnung/i,/datei/i].map(ai),av=(r,i)=>AI[i]>=0?c(r,AI[i]):'';
+  const at=atT.r.filter(r=>av(r,0)).map(r=>({name:av(r,0),art:av(r,1),kb:split(av(r,2)),ziel:split(av(r,3)),region:split(av(r,4)),wofuer:av(r,5),dauer:av(r,6),ein:av(r,7),datei:av(r,8)}));
+  return{ex,exMap,at,H:ub.h,
+    finder:{title:c(fs[0],0)||'Übungsfinder',hint:c(fs[1],0),tip:c(fs[2],0),labels:KEYS.map(([k])=>field[k]?field[k].label:''),def:Object.fromEntries(KEYS.map(([k])=>[k,(field[k]&&field[k].def)||'alle']))},
+    opt,bz,bzH:bzT.h,bzRows:bzT.r,
+    adl,adlH:adlT.h,kbH:kbT.h,kb:kbT.r,tests:tT.r,testH:tT.h,testMap:Object.fromEntries(tT.r.map(r=>[c(r,0),r])),
+    src:qT.r,srcH:qT.h,srcMap:Object.fromEntries(qT.r.map(r=>[c(r,0),r])),leg:S['Steuerung & Legende']||[]};
+}
+
+/* ---------- Verlinkung von Nummern und Kurzbelegen ---------- */
+let LRX=/$^/;
+function mkLinker(){
+  const keys=M.src.map(r=>c(r,0)).filter(Boolean).sort((a,b)=>b.length-a.length).map(k=>k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));
+  LRX=new RegExp('\\b([WHCT]\\d{2})\\b'+(keys.length?'|('+keys.join('|')+')':''),'g');
+}
+function lk(t){
+  t=t||'';let o='',last=0;
+  for(const m of t.matchAll(LRX)){
+    const v=m[0];o+=esc(t.slice(last,m.index));
+    if(m[1]){if(v[0]==='T'&&M.testMap[v])o+=`<button class="ln" type="button" data-t="${v}">${v}</button>`;else if(M.exMap[v])o+=`<button class="ln" type="button" data-e="${v}" title="${esc(M.exMap[v].name)}">${v}</button>`;else o+=esc(v)}
+    else o+=`<button class="ln src" type="button" data-s="${esc(v)}">${esc(v)}</button>`;
+    last=m.index+v.length;
+  }
+  return o+esc(t.slice(last));
+}
+
+/* ---------- Bausteine ---------- */
+const phases=s=>'<span class="ph" title="Phase: '+esc(s)+'">'+[1,2,3,4].map(n=>`<i class="${new RegExp('P'+n+'\\b').test(s)?'p'+n:''}">P${n}</i>`).join('')+'</span>';
+const irr=s=>{const l=s.toLowerCase();return '<span class="irr" title="Irritierbarkeit: '+esc(s)+'">'+['hoch','mittel','niedrig'].map(k=>`<i class="${l.includes(k)?k:''}"></i>`).join('')+'<span>'+esc(s)+'</span></span>'};
+const chips=s=>split(s).map(x=>`<span class="chip">${esc(x)}</span>`).join(' ');
+const lbl=i=>esc(M.H[i]||FK[i]);
+function inPlan(nr){return plan.some(p=>p.nr===nr)}
+function addBtn(nr){return `<button class="add${inPlan(nr)?' in':''}" type="button" data-add="${nr}">${inPlan(nr)?'✓ Im Plan':'+ Plan'}</button>`}
+function card(e,badges){
+  return `<article class="card"><div class="ch"><span class="nr">${esc(e.nr)}</span><h3 data-e="${esc(e.nr)}">${esc(e.name)}</h3></div>
+  ${badges&&badges.length?`<div class="gbs">${badges.map(b=>`<span class="gbad">passt zu ${esc(b)}</span>`).join('')}</div>`:''}
+  <div class="meta">${chips(e.abs)} ${phases(e.phase)} ${irr(e.irr)}</div>
+  <dl class="kv">
+   <dt>${lbl(3)}</dt><dd>${esc(e.ziel)}</dd>
+   ${e.zart||e.bew?`<dt>${lbl(16)} / ${lbl(17)}</dt><dd>${esc(e.zart)}${e.bew?' · '+esc(e.bew):''}</dd>`:''}
+   <dt>${lbl(10)}</dt><dd><b>${esc(e.dos)}</b></dd>
+   <dt>${lbl(11)}</dt><dd>${esc(e.adl)}</dd>
+   <dt>${lbl(12)}</dt><dd>${esc(e.ausf)}</dd>
+   <dt>${lbl(13)}</dt><dd>${esc(e.komp)}</dd>
+   <dt>${lbl(14)}</dt><dd>${lk(e.regpro)}</dd>
+  </dl>
+  <div class="cf"><button class="ln" type="button" data-e="${esc(e.nr)}">Alle Details und Evidenz</button>${addBtn(e.nr)}</div></article>`;
+}
+function sel(id,label,opts,val){return `<div class="fld"><label for="${id}">${esc(label)}</label><select id="${id}">${opts.map(o=>`<option${o===val?' selected':''}>${esc(o)}</option>`).join('')}</select></div>`}
+
+/* Krankheitsbild-Zeile → Dropdown-Option (wie Übungsfinder) */
+function kbOption(name){
+  const o=M.opt.kb.filter(x=>x!=='alle');
+  const exact=o.filter(x=>!x.includes('(alle)')&&(name===x||name.startsWith(x+' ')||name.startsWith(x+'(')||(x.endsWith(')')&&name.startsWith(x.slice(0,-1)))));
+  if(exact.length)return exact.sort((a,b)=>b.length-a.length)[0];
+  const all=o.find(x=>x.includes('(alle)')&&name.startsWith(x.replace(' (alle)',''))&&name.includes('(alle'));
+  return all||null;
+}
+const phRange=s=>{const n=(s.match(/\d/g)||[]).map(Number);return n.length?[Math.min(...n),Math.max(...n)]:[0,0]};
+
+/* ---------- Eingabefeld mit Vorschlagsliste (öffnet die Bildschirmtastatur) ---------- */
+const COMBO={};
+function comboHTML(id,label,val,opts,o={}){
+  COMBO[id]={opts,strict:!!o.strict};
+  return `<div class="fld cb${o.cls?' '+o.cls:''}">${label?`<label for="${id}">${esc(label)}</label>`:''}<div class="cbw"><input id="${id}" class="cbi" data-combo="${id}" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" value="${esc(val)}" placeholder="${esc(o.ph||'Tippen oder wählen')}" role="combobox" aria-expanded="false" aria-autocomplete="list"><button type="button" class="cbx" data-cbx="${id}" tabindex="-1" aria-label="Feld leeren">×</button><ul class="cbl" role="listbox" hidden></ul></div></div>`;
+}
+function cbList(inp,all){
+  const C=COMBO[inp.dataset.combo];if(!C)return;const ul=inp.parentNode.querySelector('.cbl');
+  const q=all?'':inp.value.trim().toLowerCase();
+  let L=C.opts.filter(o=>!q||o.toLowerCase().includes(q));
+  L=[...L.filter(o=>o.toLowerCase().startsWith(q)),...L.filter(o=>!o.toLowerCase().startsWith(q))].slice(0,250);
+  ul.innerHTML=L.length?L.map((o,i)=>`<li role="option" data-v="${esc(o)}"${i===0&&q?' class="hi"':''}>${esc(o)}</li>`).join(''):'<li class="none">Kein Eintrag – Text bleibt so stehen</li>';
+  ul.hidden=false;inp.setAttribute('aria-expanded','true');
+}
+function cbClose(inp){const ul=inp.parentNode.querySelector('.cbl');if(ul){ul.hidden=true;inp.setAttribute('aria-expanded','false')}}
+function cbPick(inp,v){inp.value=v;cbClose(inp);inp.dispatchEvent(new Event('input',{bubbles:true}));inp.dispatchEvent(new CustomEvent('pick',{bubbles:true,detail:v}))}
+document.addEventListener('focusin',e=>{const i=e.target.closest&&e.target.closest('[data-combo]');if(i){const C=COMBO[i.dataset.combo];cbList(i,C&&C.opts.includes(i.value))}});
+document.addEventListener('input',e=>{const i=e.target.closest&&e.target.closest('[data-combo]');if(i&&e.isTrusted)cbList(i,false)});
+document.addEventListener('pointerdown',e=>{
+  const li=e.target.closest('.cbl li[data-v]');if(li){e.preventDefault();cbPick(li.closest('.cbw').querySelector('.cbi'),li.dataset.v);return}
+  const x=e.target.closest('[data-cbx]');if(x){e.preventDefault();const i=document.getElementById(x.dataset.cbx);i.value='';i.focus();cbList(i,true);i.dispatchEvent(new Event('input',{bubbles:true}))}
+});
+document.addEventListener('keydown',e=>{
+  const i=e.target.closest&&e.target.closest('[data-combo]');if(!i)return;const ul=i.parentNode.querySelector('.cbl');const it=[...ul.querySelectorAll('li[data-v]')];let k=it.findIndex(x=>x.classList.contains('hi'));
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(ul.hidden)cbList(i,false);k=e.key==='ArrowDown'?Math.min(k+1,it.length-1):Math.max(k-1,0);it.forEach((x,j)=>x.classList.toggle('hi',j===k));it[k]&&it[k].scrollIntoView({block:'nearest'})}
+  else if(e.key==='Enter'){if(!ul.hidden&&it.length){e.preventDefault();cbPick(i,(it[k]||it[0]).dataset.v)}else i.blur()}
+  else if(e.key==='Escape')cbClose(i);
+});
+document.addEventListener('focusout',e=>{const i=e.target.closest&&e.target.closest('[data-combo]');if(i)setTimeout(()=>{if(document.activeElement!==i){cbClose(i);i.dispatchEvent(new CustomEvent('commit',{bubbles:true}))}},120)});
+
+/* ---------- Ziele: bis zu 3 Patientenziele und 3 SMART-Ziele (Vorlagen aus „Befundziele“) ---------- */
+let G=LS.get('goals',null);
+function initGoals(){
+  if(G&&Array.isArray(G.pz)&&Array.isArray(G.sz))return;
+  G={pz:['','',''],sz:[null,null,null]};
+  const PMo=LS.get('planmeta',null);/* Übernahme aus der Vorversion */
+  if(PMo){(PMo.pz||[]).forEach((v,i)=>{if(i<3)G.pz[i]=v||''});(PMo.tz||[]).forEach((v,i)=>{if(v&&i<3)G.sz[i]={k:'Sonstiges',v:[v],txt:v,own:true}})}
+  saveGoals();
+}
+const saveGoals=()=>LS.set('goals',G);
+const bzOf=k=>M.bz.find(z=>z.name===k);
+const tplOf=g=>{const z=g&&bzOf(g.k);return z&&z.vor?z.vor:'[Text]'};
+const toks=v=>[...String(v).matchAll(/\[([^\]]+)\]/g)].map(m=>m[1]);
+function parseAus(a){const o={};for(const part of String(a||'').split(';')){const m=part.match(/^\s*([^:]+):\s*(.*)$/);if(!m)continue;const k=m[1].trim(),r=m[2].trim();
+  if(k!=='Hinweis'&&(r.includes('|')||/\s=\s/.test(r)))o[k]={opts:r.split('|').map(x=>{const[l,v]=x.split(/\s=\s/).map(s=>s.trim());return{l,v:v||l}}).filter(x=>x.l)};else o[k]={hint:r}}return o}
+const jointPrefixes=()=>[...new Set((M.opt.bew||[]).filter(b=>/^\S+ [A-ZÄÖÜa-zäöü]/.test(b)).map(b=>b.split(' ')[0]))];
+function tokOpts(name,A,g){
+  if(A[name]&&A[name].opts)return A[name].opts.map(o=>o.l);
+  if(name==='Richtung'){const j=tokJoint(g,A);if(!j)return[];return (M.opt.bew||[]).filter(b=>b.startsWith(j+' ')).map(b=>b.slice(j.length+1))}
+  if(name==='Gelenk')return jointPrefixes();
+  return null;
+}
+function tokVal(g,name){const i=toks(tplOf(g)).indexOf(name);return i>=0?String(g.v[i]||'').trim():''}
+function optV(A,name,v){const o=A[name]&&A[name].opts&&A[name].opts.find(x=>x.l.toLowerCase()===v.toLowerCase());return o?o.v:null}
+function tokJoint(g,A){const v=tokVal(g,'Gelenk')||tokVal(g,'Körperteil');if(!v)return null;
+  return optV(A,'Gelenk',v)||optV(A,'Körperteil',v)||(jointPrefixes().includes(v)?v:null)||jointPrefixes().find(p=>v.toLowerCase().includes(p.toLowerCase().slice(0,4)))||null}
+function goalText(g){
+  if(!g)return'';if(g.own&&g.txt)return g.txt;let i=0;
+  return tplOf(g).replace(/\[([^\]]+)\]/g,(m,n)=>{const v=String(g.v[i++]||'').trim();return v||(n.endsWith('?')?'\u0001':'___')}).replace(/\s*\(\u0001\)/g,'').replace(/\s*\u0001/g,'');
+}
+const JREG={OSG:'Sprunggelenk',Handgelenk:'Hand'};
+const jointHit=(e,j)=>split(e.bew).some(b=>b.startsWith(j+' '))||has(e.region,JREG[j]||j);
+function goalCrit(g){
+  if(!g||!g.k)return null;const z=bzOf(g.k);if(!z)return null;const A=parseAus(z.aus);
+  const cr={};if(z.name!=='Sonstiges'&&M.ex.some(e=>split(e.zart).includes(z.name)))cr.zart=z.name;
+  const t=tokVal(g,'Test');if(t){cr.bew=optV(A,'Test',t)||t;delete cr.zart}/* Einzelbefund ist spezifisch genug, auch Kraftübungen (z. B. Abduktoren) zählen */
+  const j=tokJoint(g,A),r=tokVal(g,'Richtung');
+  if(j&&r&&(M.opt.bew||[]).includes(j+' '+r))cr.bew=j+' '+r;else if(j&&!cr.bew)cr.joint=j;
+  return cr.zart||cr.bew||cr.joint?cr:null;
+}
+const matchCrit=(e,cr)=>(!cr.zart||split(e.zart).includes(cr.zart))&&(!cr.bew||split(e.bew).includes(cr.bew))&&(!cr.joint||cr.bew||jointHit(e,cr.joint));
+const adlOf=t=>{t=String(t||'').trim().toLowerCase();return t?M.adl.find(a=>a.name.toLowerCase()===t):null};
+function activeGoals(){
+  const L=[];
+  G.pz.forEach((t,i)=>{const a=adlOf(t);if(a)L.push({id:'p'+i,short:'PZ '+(i+1),label:'Patientenziel '+(i+1)+': '+a.name,adl:a,test:e=>split(a.ex).includes(e.nr)})});
+  G.sz.forEach((g,i)=>{const cr=goalCrit(g);if(cr)L.push({id:'s'+i,short:'Ziel '+(i+1),label:'SMART-Ziel '+(i+1)+' ('+g.k+')',g,cr,test:e=>matchCrit(e,cr)})});
+  return L;
+}
+function goalEditor(i){
+  const g=G.sz[i],tpl=M.bz.filter(z=>z.vor);
+  return `<div class="ge" data-gi="${i}"><div class="geh"><b>${i+1}.</b><select data-gk="${i}" aria-label="Vorlage für SMART-Ziel ${i+1}"><option value="">– Vorlage wählen –</option>${tpl.map(z=>`<option value="${esc(z.name)}"${g&&g.k===z.name?' selected':''}>${esc((z.nr?z.nr+'. ':'')+z.name)}</option>`).join('')}</select><button class="ib" type="button" data-gclr="${i}" aria-label="SMART-Ziel ${i+1} leeren"${g?'':' hidden'}>×</button></div><div class="geb">${goalBody(i)}</div></div>`;
+}
+function goalBody(i){
+  const g=G.sz[i];let h='';
+  if(!g)return h;
+  const z=bzOf(g.k),A=parseAus(z&&z.aus);let k=0;
+  const sent=tplOf(g).split(/(\[[^\]]+\])/).map(p=>{const m=p.match(/^\[([^\]]+)\]$/);if(!m)return p?`<span>${esc(p)}</span>`:'';const idx=k++,optional=m[1].endsWith('?'),name=m[1].replace(/\?$/,''),id=`g${i}t${idx}`,opts=tokOpts(name,A,g);
+    const w=name==='Text'?'wide':(['Anzahl','Wert'].includes(name)?'num':'mid');
+    if(opts)COMBO[id]={opts,strict:false};
+    const ph=optional?name+' (optional)':name==='Richtung'?'Richtung':A[name]&&A[name].hint&&name!=='Text'?A[name].hint.replace(/^z\.\s?B\.\s*/,'z. B. '):(name==='Anzahl'?'Anzahl':name==='Text'?'Ziel frei formulieren':name);
+    return `<span class="tok ${w}"><span class="cbw"><input id="${id}" class="cbi" ${opts?`data-combo="${id}"`:''} data-gt="${i}:${idx}" type="text" inputmode="${name==='Anzahl'?'numeric':'text'}" enterkeyhint="next" autocomplete="off" autocorrect="off" spellcheck="false" value="${esc(g.v[idx]||'')}" placeholder="${esc(ph)}" aria-label="${esc(name)}" title="${esc(name)}">${opts?'<ul class="cbl" role="listbox" hidden></ul>':''}</span></span>`}).join('');
+  const note=Object.entries(A).filter(([n,x])=>x.hint&&!toks(tplOf(g)).includes(n)).map(([n,x])=>`<small class="gn">${esc(n)}: ${esc(x.hint)}</small>`).join('');
+  const ak=assessOfGoal(g.k),pick=assessFor(tokVal(g,'Assessment'));
+  const abtn=ak.length?`<div class="gpdf">${ak.map(k=>`<button class="btn sm" type="button" data-gpdf="${k}">Bogen „${esc(ASSESS[k].labels[0])}“ (PDF)</button>`).join(' ')}</div>`:'';
+  return `<div class="sent">${sent}</div>${note}${abtn}${z&&z.mess?`<small class="gn">Messung: ${esc(z.mess)}</small>`:''}<label class="gtxt">Zieltext im Trainingsplan <span>(bei Bedarf anpassen)</span><textarea data-gtxt="${i}" rows="2">${esc(goalText(g))}</textarea></label>`;
+}
+function goalBox(){
+  const adlNames=M.adl.map(a=>a.name);
+  return `<section class="goalbox" aria-label="Ziele"><div class="gcol"><h3>Patientenziele <small>bis 3 · ADL-Ziel wählen oder frei eintippen</small></h3>
+    ${[0,1,2].map(i=>`<div class="pzr"><b>${i+1}.</b>${comboHTML('pz'+i,'',G.pz[i]||'',adlNames,{ph:i===0?'„Was möchten Sie am Ende wieder (besser) können?“':'weiteres Patientenziel'})}</div>`).join('')}
+    <small class="gn">Ein Ziel aus der ADL-Liste filtert die passenden Übungen; frei formulierte Ziele erscheinen nur im Plan.</small></div>
+   <div class="gcol"><h3>SMART-Ziele <small>bis 3 · Vorlage wählen, Lücken mit den Befundwerten füllen</small></h3>${M.bz.some(z=>z.vor)?'':'<p class="warn">Die verwendete Excel enthält keine SMART-Vorlagen (Blatt „Befundziele“, Spalte „SMART-Vorlage“). Bitte die aktuelle Excel über „Excel laden“ einlesen oder unten auf der Seite „Zentrale Daten wiederherstellen“ wählen.</p>'}${[0,1,2].map(goalEditor).join('')}</div></section>`;
+}
+function bindGoals(){
+  const box=$('.goalbox');if(!box)return;
+  box.addEventListener('input',e=>{const t=e.target;
+    if(/^pz\d$/.test(t.id)){G.pz[+t.id[2]]=t.value;saveGoals();finderUpdate();return}
+    if(t.dataset.gt){const[i,idx]=t.dataset.gt.split(':').map(Number),g=G.sz[i];g.v[idx]=t.value;
+      const z=bzOf(g.k),A=parseAus(z&&z.aus),T=toks(tplOf(g));
+      if(['Gelenk','Körperteil'].includes(T[idx])){const r=T.indexOf('Richtung');if(r>=0){const id=`g${i}t${r}`;COMBO[id]={opts:tokOpts('Richtung',A,g)||[],strict:false}}}
+      saveGoals();const ta=box.querySelector(`[data-gtxt="${i}"]`);if(ta&&!g.own)ta.value=goalText(g);finderUpdate();return}
+    if(t.dataset.gtxt!=null){const g=G.sz[+t.dataset.gtxt];g.txt=t.value;g.own=!!t.value.trim();saveGoals()}
+  });
+  box.addEventListener('change',e=>{const t=e.target;if(t.dataset.gk==null)return;const i=+t.dataset.gk;
+    G.sz[i]=t.value?{k:t.value,v:[],txt:'',own:false}:null;saveGoals();
+    /* nur den Satz darunter neu aufbauen – die Auswahlliste bleibt stehen und behält den Fokus */
+    const el=box.querySelector(`.ge[data-gi="${i}"]`);el.querySelector('.geb').innerHTML=goalBody(i);el.querySelector('[data-gclr]').hidden=!G.sz[i];if(G.sz[i])F.view='s'+i;finderUpdate()});
+  box.addEventListener('click',e=>{const pb=e.target.closest('[data-gpdf]');if(pb){assessPdf(pb.dataset.gpdf);return}const b=e.target.closest('[data-gclr]');if(!b)return;const i=+b.dataset.gclr;G.sz[i]=null;saveGoals();const el=box.querySelector(`.ge[data-gi="${i}"]`);el.querySelector('select').value='';el.querySelector('.geb').innerHTML='';b.hidden=true;finderUpdate()});
+}
+
+/* ---------- Übungsfinder (Grundfilter wie Excel-FILTER, dazu Ziele) ---------- */
+let F=null;
+const has=(hay,needle)=>String(hay).toLowerCase().includes(String(needle).toLowerCase());
+function finderHits(st){
+  const kb=st.kb.split(' (alle)').join('');
+  return M.ex.filter(e=>(st.kb==='alle'||has(e.kb,kb))&&(st.phase==='alle'||has(e.phase,st.phase))&&(st.irr==='alle'||has(e.irr,st.irr))&&(st.abs==='alle'||has(e.abs,st.abs)));
+}
+const resetF=()=>({kb:'alle',phase:'alle',irr:'alle',abs:'alle',view:'all'});
+let lastHits=[];
+function vFinder(){
+  const f=M.finder,L=f.labels;
+  return `<h2>${esc(f.title)}</h2><p class="lead">Ziele aus dem Befund eintragen, dann Krankheitsbild, Phase, Irritierbarkeit und Abschnitt wählen. Die App zeigt die Übungen, die zu den Zielen passen; mit „+ Plan“ kommen sie in den Trainingsplan.</p>${f.tip?`<p class="tip">${esc(f.tip)}</p>`:''}
+  ${goalBox()}
+  <section class="label" aria-label="Filter"><div class="fgrid">
+   ${comboHTML('f-kb',L[0]||'Krankheitsbild',F.kb==='alle'?'':F.kb,M.opt.kb,{strict:true,ph:'alle – tippen oder wählen'})}${sel('f-phase',L[1]||'Phase',M.opt.phase,F.phase)}${sel('f-irr',L[2]||'Irritierbarkeit',M.opt.irr,F.irr)}${sel('f-abs',L[3]||'Abschnitt',M.opt.abs,F.abs)}
+  </div><div class="hits"><b id="fh">0</b><span>Treffer</span></div></section>
+  <div class="vchips" id="fv" role="tablist" aria-label="Übungen nach Ziel"></div>
+  <div class="fact"><button class="btn" type="button" id="fReset">Filter auf „alle“</button><button class="btn" type="button" id="fCopy">Trefferliste kopieren</button><button class="btn" type="button" id="fAll">Alle Treffer in den Plan</button><a class="btn pri" href="#plan">Zum Plan (<span id="fpc">${plan.length}</span>)</a></div>
+  <div id="fx"></div><div id="fr"></div>`;
+}
+function finderUpdate(){
+  LS.set('finder',F);
+  const base=finderHits(F),goals=activeGoals();
+  let view=F.view||'all';if(!['all','none'].includes(view)&&!goals.some(g=>g.id===view))view='all';
+  const badge=new Map();let list=base;
+  if(goals.length&&view!=='none'){const gs=view==='all'?goals:goals.filter(g=>g.id===view);
+    list=base.filter(e=>{const m=gs.filter(g=>g.test(e));if(m.length)badge.set(e.nr,m.map(g=>g.short));return m.length>0});
+    if(view==='all')list=[...list].sort((a,b)=>badge.get(b.nr).length-badge.get(a.nr).length)}
+  lastHits=list;$('#fh').textContent=list.length;
+  const cnt=g=>base.filter(g.test).length;
+  $('#fv').innerHTML=goals.length?[['all','Alle Ziele',base.filter(e=>goals.some(g=>g.test(e))).length],...goals.map(g=>[g.id,g.label,cnt(g)]),['none','Ohne Zielbezug',base.length]].map(([id,l,n])=>`<button type="button" role="tab" class="vc${id===view?' on':''}" data-view="${id}" aria-selected="${id===view}">${esc(l)} <span>${n}</span></button>`).join(''):'<p class="n">Noch kein Ziel mit Übungsbezug: Die Liste zeigt alle Übungen zu den Grundfiltern. Ein SMART-Ziel oder ein Patientenziel aus der ADL-Liste grenzt sie ein.</p>';
+  let x='';const sg=goals.find(g=>g.id===view);
+  if(sg&&sg.g){const z=bzOf(sg.g.k);x+=`<div class="check"><b>${esc(goalText(sg.g))}</b><dl class="kv" style="margin-top:6px">${z.mess?`<dt>Messung</dt><dd>${lk(z.mess)}</dd>`:''}${z.check?`<dt>Verlaufs-Check</dt><dd>${esc(z.check)}</dd>`:''}${z.dos?`<dt>Dosierung</dt><dd>${lk(z.dos)}</dd>`:''}<dt>Filter</dt><dd>${esc([sg.cr.zart&&'Befundziel '+sg.cr.zart,sg.cr.bew,sg.cr.joint&&'Gelenk '+sg.cr.joint].filter(Boolean).join(' · '))}</dd></dl></div>`}
+  if(sg&&sg.adl&&sg.adl.check)x+=`<div class="check"><b>${esc(sg.adl.name)}</b> · Verlaufs-Check: ${esc(sg.adl.check)}</div>`;
+  if(F.kb!=='alle'){
+    const rows=M.kb.filter(r=>kbOption(c(r,0))===F.kb&&(F.phase==='alle'||(()=>{const[a,b]=phRange(c(r,1)),p=+F.phase.replace(/\D/g,'');return p>=a&&p<=b})()));
+    if(rows.length)x+=`<details class="phinfo"><summary>Phaseninfo aus „Krankheitsbilder“: ${rows.map(r=>esc(c(r,0))+' · '+esc(c(r,1))).join(' | ')}</summary><div class="in">${rows.map(r=>phaseCard(r,true)).join('')}</div></details>`;
+  }
+  $('#fx').innerHTML=x;
+  $('#fr').innerHTML=list.length?`<div class="cards">${list.map(e=>card(e,badge.get(e.nr))).join('')}</div>`:'<div class="empty">Keine passende Übung. Einen Grundfilter auf „alle“ setzen oder „Ohne Zielbezug“ wählen.</div>';
+}
+function bindFinder(){
+  initGoals();bindGoals();
+  ['phase','irr','abs'].forEach(k=>$('#f-'+k).addEventListener('change',e=>{F[k]=e.target.value;finderUpdate()}));
+  const kb=$('#f-kb');
+  kb.addEventListener('pick',e=>{F.kb=e.detail==='alle'?'alle':e.detail;if(F.kb==='alle')kb.value='';finderUpdate()});
+  kb.addEventListener('commit',()=>{const v=kb.value.trim();if(!v){if(F.kb!=='alle'){F.kb='alle';finderUpdate()}return}
+    const m=M.opt.kb.find(o=>o.toLowerCase()===v.toLowerCase());if(m){if(m!==F.kb){F.kb=m==='alle'?'alle':m;finderUpdate()}kb.value=m==='alle'?'':m}else{toast('Krankheitsbild „'+v+'“ nicht gefunden');kb.value=F.kb==='alle'?'':F.kb}});
+  $('#fv').addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(b){F.view=b.dataset.view;finderUpdate()}});
+  $('#fReset').onclick=()=>{F={...resetF(),view:F.view};render()};
+  $('#fCopy').onclick=()=>copy(lastHits.map(e=>`${e.nr} ${e.name} (${e.abs}) – ${e.dos}`).join('\n'),'Trefferliste kopiert');
+  $('#fAll').onclick=()=>{lastHits.forEach(e=>{if(!inPlan(e.nr))plan.push({nr:e.nr,sec:defSec(e)})});savePlan();finderUpdate();toast('Treffer in den Plan übernommen')};
+  finderUpdate();
+}
+
+/* ---------- Übungsbatterie ---------- */
+let B=LS.get('batt',{q:'',abs:'alle',phase:'alle',irr:'alle',region:'alle',muster:'alle',equip:'alle',kb:'alle',zart:'alle',bew:'alle',sort:'nr',dir:1});
+const uniq=k=>[...new Set(M.ex.flatMap(e=>split(e[k])))].sort((a,b)=>a.localeCompare(b,'de'));
+function vBatt(){
+  return `<h2>Übungsbatterie</h2><p class="lead">Alle ${M.ex.length} Übungen mit sämtlichen Spalten der Excel. Zeile antippen für Ausführung, Kompensation, Progression und Evidenz.</p>
+  <div class="bar"><div class="fld wide"><label for="b-q">Suche (Nr, Name, Ziel, Ausführung …)</label><input type="search" id="b-q" value="${esc(B.q)}" placeholder="z. B. Treppe, Kabelzug, H12"></div>
+  ${sel('b-kb','Krankheitsbild',M.opt.kb,B.kb)}${sel('b-abs','Abschnitt',['alle',...uniq('abs')],B.abs)}${sel('b-phase','Phase',['alle',...uniq('phase')],B.phase)}${sel('b-irr','Irritierbarkeit',['alle',...uniq('irr')],B.irr)}${sel('b-region','Region',['alle',...uniq('region')],B.region)}${sel('b-muster','Bewegungsmuster',['alle',...uniq('muster')],B.muster)}${sel('b-equip','Equipment',['alle',...uniq('equip')],B.equip)}${M.opt.ziel?sel('b-zart','Befundziel',['alle',...uniq('zart')],B.zart||'alle')+sel('b-bew','Gelenk / Bewegung',M.opt.bew||['alle'],B.bew||'alle'):''}
+  <button class="btn" type="button" id="bClr">Zurücksetzen</button></div><p class="n" id="bn"></p><div id="bt"></div>`;
+}
+function battRows(){
+  const q=B.q.trim().toLowerCase();
+  let r=M.ex.filter(e=>(!q||FK.some(k=>e[k].toLowerCase().includes(q)))&&(B.kb==='alle'||has(e.kb,B.kb.split(' (alle)').join('')))&&['abs','phase','irr','region','muster','equip','zart','bew'].every(k=>!B[k]||B[k]==='alle'||split(e[k]).includes(B[k])));
+  const k=B.sort;r=[...r].sort((a,b)=>B.dir*a[k].localeCompare(b[k],'de',{numeric:true}));return r;
+}
+function battUpdate(){
+  LS.set('batt',B);const r=battRows();$('#bn').textContent=r.length+' von '+M.ex.length+' Übungen';
+  const cols=[['nr',0],['name',1],['abs',2],['phase',4],['irr',5],['region',7],['equip',9],['dos',10]];
+  $('#bt').innerHTML=r.length?`<div class="scroll"><table class="stack"><thead><tr>${cols.map(([k,i])=>`<th class="s" data-sort="${k}">${lbl(i)}${B.sort===k?(B.dir>0?' ▲':' ▼'):''}</th>`).join('')}<th></th></tr></thead><tbody>${r.map(e=>`<tr class="click" data-e="${esc(e.nr)}"><td class="k" data-l="${lbl(0)}">${esc(e.nr)}</td><td data-l="${lbl(1)}"><b>${esc(e.name)}</b></td><td data-l="${lbl(2)}">${esc(e.abs)}</td><td data-l="${lbl(4)}">${phases(e.phase)}</td><td data-l="${lbl(5)}">${irr(e.irr)}</td><td data-l="${lbl(7)}">${esc(e.region)}</td><td data-l="${lbl(9)}">${esc(e.equip)}</td><td data-l="${lbl(10)}">${esc(e.dos)}</td><td>${addBtn(e.nr)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Keine Übung passt zu diesen Filtern.</div>';
+}
+function bindBatt(){
+  $('#b-q').addEventListener('input',e=>{B.q=e.target.value;battUpdate()});
+  ['kb','abs','phase','irr','region','muster','equip','zart','bew'].forEach(k=>$('#b-'+k)&&$('#b-'+k).addEventListener('change',e=>{B[k]=e.target.value;battUpdate()}));
+  $('#bClr').onclick=()=>{B={q:'',abs:'alle',phase:'alle',irr:'alle',region:'alle',muster:'alle',equip:'alle',kb:'alle',zart:'alle',bew:'alle',sort:'nr',dir:1};render()};
+  $('#bt').addEventListener('click',e=>{const th=e.target.closest('th[data-sort]');if(th){const k=th.dataset.sort;B.dir=B.sort===k?-B.dir:1;B.sort=k;battUpdate()}});
+  battUpdate();
+}
+
+/* ---------- Krankheitsbilder ---------- */
+let KB=LS.get('kb',null);
+function phaseCard(r,compact){
+  const H=M.kbH,h=i=>esc(H[i]||'');
+  const opt=kbOption(c(r,0));
+  return `<div class="phase"><div class="hd"><b>${esc(c(r,1))}</b><span>${esc(c(r,2))}</span>${compact?'<span style="flex:1"></span>':`<span style="flex:1"></span>${opt?`<button class="btn" type="button" data-go="${esc(opt)}" data-ph="P${phRange(c(r,1))[0]}">Im Übungsfinder öffnen</button>`:''}`}</div><div class="bd">
+   <dl class="kv"><dt>${h(3)}</dt><dd>${esc(c(r,3))}</dd><dt>${h(4)}</dt><dd><b>${esc(c(r,4))}</b></dd></dl>
+   <div class="secs">${[[5,'WU'],[6,'HT'],[7,'CD']].map(([i])=>`<div class="sec"><h4>${h(i)}</h4>${lk(c(r,i))||'–'}</div>`).join('')}</div>
+   ${c(r,8)?`<div class="warn"><b>${h(8)}:</b> ${esc(c(r,8))}</div>`:''}
+   <dl class="kv"><dt>${h(9)}</dt><dd>${esc(c(r,9))}</dd><dt>${h(10)}</dt><dd>${esc(c(r,10))}</dd><dt>${h(11)}</dt><dd>${lk(c(r,11))}</dd><dt>${h(12)}</dt><dd>${lk(c(r,12))}</dd></dl>
+  </div></div>`;
+}
+function vKB(){
+  const names=[...new Set(M.kb.map(r=>c(r,0)))];if(!KB||!names.includes(KB))KB=names[0];
+  return `<h2>Krankheitsbilder</h2><p class="lead">Phasen mit Zeitrahmen, Einstiegskriterien, Übungen je Abschnitt, Vorsicht und Wechselkriterien. Nummern antippen für Details.</p>
+  <div class="kb"><div class="kbside"><input type="search" id="k-q" placeholder="Krankheitsbild suchen" aria-label="Krankheitsbild suchen" style="margin-bottom:8px"><div class="kblist" id="kl"></div></div>
+  <div><div class="kbsel"><label for="k-sel" class="n">Krankheitsbild</label><select id="k-sel">${names.map(n=>`<option${n===KB?' selected':''}>${esc(n)}</option>`).join('')}</select></div><div id="kd"></div></div></div>`;
+}
+function kbUpdate(){
+  LS.set('kb',KB);const q=($('#k-q').value||'').toLowerCase();
+  const names=[...new Set(M.kb.map(r=>c(r,0)))];
+  $('#kl').innerHTML=names.filter(n=>n.toLowerCase().includes(q)).map(n=>`<button type="button" class="${n===KB?'on':''}" data-kb="${esc(n)}">${esc(n)}</button>`).join('')||'<p class="n">Nichts gefunden.</p>';
+  $('#k-sel').value=KB;
+  $('#kd').innerHTML=`<h3 style="font-size:26px;margin-bottom:12px">${esc(KB)}</h3>`+M.kb.filter(r=>c(r,0)===KB).map(r=>phaseCard(r)).join('');
+}
+function bindKB(){
+  $('#k-q').addEventListener('input',kbUpdate);
+  $('#kl').addEventListener('click',e=>{const b=e.target.closest('[data-kb]');if(b){KB=b.dataset.kb;kbUpdate();if(scrollY>200)scrollTo({top:0})}});
+  $('#k-sel').addEventListener('change',e=>{KB=e.target.value;kbUpdate()});
+  kbUpdate();
+}
+
+/* ---------- generische Tabellen (Phasentests, Quellen) ---------- */
+function vTable(title,lead,H,rows,id,linkCols){
+  return `<h2>${esc(title)}</h2><p class="lead">${esc(lead)}</p><div class="bar"><div class="fld wide"><label for="${id}-q">Suche</label><input type="search" id="${id}-q" placeholder="Stichwort"></div></div><p class="n" id="${id}-n"></p><div class="scroll"><table class="stack"><thead><tr>${H.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody id="${id}-b">${rows.map(r=>`<tr id="${id}-${esc(c(r,0)).replace(/\W+/g,'_')}">${H.map((h,i)=>`<td data-l="${esc(h)}"${i===0?' class="k"':''}>${linkCols.includes(i)?lk(c(r,i)):esc(c(r,i))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+function bindTable(id,total){
+  const f=()=>{const q=$('#'+id+'-q').value.toLowerCase();let n=0;for(const tr of $('#'+id+'-b').rows){const ok=tr.textContent.toLowerCase().includes(q);tr.hidden=!ok;n+=ok}$('#'+id+'-n').textContent=n+' von '+total};
+  $('#'+id+'-q').addEventListener('input',f);f();
+}
+
+/* ---------- ADL-Ziele ---------- */
+function vADL(){
+  const H=M.adlH;
+  return `<h2>ADL-Ziele</h2><p class="lead">Welche Übungen trainieren das Patientenziel direkt? Mindestens eine davon gehört in den Hauptteil.</p><div class="adl">${M.adl.map(a=>`<article class="card"><h3>${esc(a.name)}</h3>
+  <dl class="kv"><dt>${esc(H[1])}</dt><dd>${esc(a.anf)}</dd><dt>${esc(H[2])}</dt><dd>${esc(a.muster)}</dd><dt>${esc(H[4])}</dt><dd>${esc(a.check)}</dd></dl>
+  <ul class="exl">${split(a.ex).map(n=>`<li>${lk(n)} ${esc(M.exMap[n]?.name||'')}</li>`).join('')}</ul>
+  <div class="cf"><span></span><button class="btn" type="button" data-adl="${esc(a.name)}">Als Patientenziel übernehmen</button></div></article>`).join('')}</div>`;
+}
+
+/* ---------- Steuerung & Legende ---------- */
+const AMP={hoch:'var(--hoch)',mittel:'var(--mittel)',niedrig:'var(--niedrig)',grün:'var(--niedrig)',gelb:'var(--mittel)',rot:'var(--hoch)'};
+function vLeg(){
+  const R=M.leg,blocks=[];let cur=null;
+  for(const r of R){if(!r.some(x=>x)){cur=null;continue}if(!cur){cur={rows:[]};blocks.push(cur)}cur.rows.push(r)}
+  return '<h2>Steuerung &amp; Legende</h2><p class="lead">Vorgehen, Kürzel, Irritierbarkeit, Schmerzmonitoring, Dosierung, Belastungssteuerung und Kompensationsmuster.</p>'+blocks.map(b=>{
+    let rows=b.rows,title='';
+    if(rows.length>1&&rows[0].filter(x=>x).length===1){title=c(rows[0],0);rows=rows.slice(1)}
+    const w=Math.max(...rows.map(r=>r.length)),H=rows[0],body=rows.slice(1);
+    return `<section class="lg">${title?`<h3 style="font-size:24px">${esc(title)}</h3>`:''}<div class="scroll"><table class="stack"><thead><tr>${Array.from({length:w},(_,i)=>`<th>${esc(c(H,i))}</th>`).join('')}</tr></thead><tbody>${body.map(r=>`<tr>${Array.from({length:w},(_,i)=>{const v=c(r,i);const a=i===0&&AMP[v.toLowerCase()];return `<td data-l="${esc(c(H,i))}"${i===0?' class="k"':''}>${a?`<span class="dot" style="background:${a}"></span>`:''}${lk(v)}</td>`}).join('')}</tr>`).join('')}</tbody></table></div></section>`;
+  }).join('');
+}
+
+/* ---------- Plan (Merkliste) ---------- */
+let plan=LS.get('plan',[]);
+const SECS=[['WU','Warm-up',5],['HT','Hauptteil',6],['CD','Cool-down',3]];
+function defSec(e){const a=split(e.abs);if(F&&F.abs!=='alle'&&a.includes(F.abs))return F.abs;return a[0]||'HT'}
+function savePlan(){plan=plan.filter(p=>M.exMap[p.nr]);LS.set('plan',plan);$('#pc').textContent=plan.length}
+/* Dosierung aus der Excel in Patientenschreibweise: „3×15 je Seite“ → „15/15/15 Wdh je Seite“, „2×30 s“ → „30/30 Sek“.
+   Bei einer Satz-Spanne (2–3×) zählt die untere Zahl; ab 6 Sätzen bleibt es bei „10 × 10 Sek“. */
+const UNIT={s:'Sek',sek:'Sek',min:'Min',m:'m',wdh:'Wdh',kontakte:'Kontakte',schritte:'Schritte'};
+function umfFmt(d){
+  return String(d||'').replace(/(\d+)(?:\s*[–-]\s*\d+)?\s*[×x]\s*(\d+(?:[,.]\d+)?(?:\s*[–-]\s*\d+(?:[,.]\d+)?)?)(?:\s*(s|Sek|min|m|Wdh|Kontakte|Schritte)\b\.?)?/gi,(all,n,w,u)=>{
+    n=+n;w=w.replace(/\s+/g,'');const e=UNIT[(u||'wdh').toLowerCase()]||u;
+    return n>=1&&n<=5?Array(n).fill(w).join('/')+' '+e:`${n} × ${w} ${e}`});
+}
+const umf=p=>p.umf!=null?p.umf:umfFmt(M.exMap[p.nr].dos);
+const titel=p=>p.titel!=null&&p.titel!==''?p.titel:M.exMap[p.nr].name;
+const kurzOf=e=>e.kurz||(e.ausf||'').split(/(?<=[a-zäöüß][.!?])\s+(?=[A-ZÄÖÜ])/).slice(0,2).join(' ');
+const beschr=p=>p.besch!=null?p.besch:kurzOf(M.exMap[p.nr]);
+const goalLists=()=>{initGoals();return{pz:G.pz.map(t=>String(t||'').trim()),tz:G.sz.map(g=>g?goalText(g).replace(/___/g,'…'):'')}};
+function vPlan(){
+  const gl=goalLists(),li=a=>a.some(Boolean)?`<ol>${a.map(t=>`<li>${t?esc(t):'<span class="n">–</span>'}</li>`).join('')}</ol>`:'<p class="n">Noch keine eingetragen.</p>';
+  return `<h2>Mein Plan</h2><p class="lead">Übungen im Übungsfinder mit „+ Plan“ sammeln, Last, Umfang und bei Bedarf die Beschreibung anpassen, dann als ausfüllbares PDF im Format des KGG-Trainingsplans ausgeben. Die Ziele kommen aus dem Übungsfinder. Im PDF bleiben Name, Datum und Feedback frei. Alles wird nur auf diesem Gerät gespeichert.</p>
+  <div class="fact" style="margin:0 0 16px"><button class="btn pri" type="button" id="pPdf">PDF erstellen</button><a class="btn" href="#finder">Ziele bearbeiten</a><button class="btn" type="button" id="pCopy">Plan kopieren</button><button class="btn" type="button" id="pClr">Plan leeren</button><button class="btn" type="button" id="pNew">Neuer Patient</button></div>
+  <section class="goals"><div><h3>Patientenziele</h3>${li(gl.pz)}</div><div><h3>Therapeutische Ziele (SMART)</h3>${li(gl.tz)}</div></section>
+  ${plan.length?`<div class="plan">${SECS.map(([k,n,max])=>{const it=plan.filter(p=>p.sec===k);return `<section class="pcol"><h3>${n} <span class="${it.length>max?'over':''}">${it.length} / bis ${max}</span></h3>${it.map(p=>{const e=M.exMap[p.nr];const opts=split(e.abs);return `<div class="pi"><div class="pr"><span class="nr">${esc(e.nr)}</span><span class="t"><button class="ln" type="button" data-e="${esc(e.nr)}">${esc(e.name)}</button></span>${opts.length>1?`<select aria-label="Abschnitt" data-sec="${esc(e.nr)}">${opts.map(o=>`<option${o===p.sec?' selected':''}>${esc(o)}</option>`).join('')}</select>`:''}<button class="ib" type="button" data-up="${esc(e.nr)}" aria-label="nach oben">↑</button><button class="ib" type="button" data-rm="${esc(e.nr)}" aria-label="entfernen">×</button></div>
+    <div class="pf"><label class="pd">Bezeichnung im Plan<input type="text" data-pf="titel" data-nr="${esc(e.nr)}" value="${esc(titel(p))}"></label><label>Last<input type="text" data-pf="last" data-nr="${esc(e.nr)}" value="${esc(p.last||'')}" placeholder="z. B. 20 kg / Stufe 5"></label><label>Umfang<input type="text" data-pf="umf" data-nr="${esc(e.nr)}" value="${esc(umf(p))}"></label><label class="pd">Beschreibung für den Patienten<textarea data-pf="besch" data-nr="${esc(e.nr)}" rows="2">${esc(beschr(p))}</textarea></label></div></div>`}).join('')||'<p class="n">Noch leer.</p>'}</section>`}).join('')}</div>`:'<div class="empty">Noch keine Übungen. Im Übungsfinder oder in der Übungsbatterie „+ Plan“ antippen.</div>'}`;
+}
+function bindPlan(){
+  $('#pCopy').onclick=()=>copy(SECS.map(([k,n])=>{const it=plan.filter(p=>p.sec===k);return it.length?n+':\n'+it.map(p=>{const e=M.exMap[p.nr];return `  ${e.nr} ${titel(p)} – ${p.last?p.last+' · ':''}${umf(p)}`}).join('\n'):''}).filter(Boolean).join('\n\n'),'Plan kopiert');
+  $('#pClr').onclick=()=>{if(!plan.length)return;const old=plan;plan=[];savePlan();render();toast('Plan geleert');undo=old};
+  $('#pNew').onclick=()=>{if(!confirmBox('Plan und Ziele für einen neuen Patienten leeren?'))return;undo={plan,G:JSON.parse(JSON.stringify(G))};plan=[];G={pz:['','',''],sz:[null,null,null]};TF=resetT();LS.set('tests',TF);saveGoals();savePlan();render();toast('Neuer Patient: Plan und Ziele geleert (Strg+Z stellt wieder her)')};
+  $('#pPdf').onclick=()=>{if(!plan.length){toast('Der Plan ist noch leer');return}try{savePdf(makePlanPdf(),'KGG-Trainingsplan.pdf')}catch(err){toast('PDF-Fehler: '+err.message)}};
+  $('#view').addEventListener('change',e=>{const s=e.target.closest('[data-sec]');if(s){plan.find(p=>p.nr===s.dataset.sec).sec=s.value;savePlan();render()}});
+  $('#view').addEventListener('input',e=>{const t=e.target;
+    if(t.dataset.pf){const p=plan.find(p=>p.nr===t.dataset.nr);if(p){p[t.dataset.pf]=t.value;LS.set('plan',plan)}}});
+}
+
+/* ---------- PDF: KGG-Trainingsplan (A4 quer, ausfüllbar, ohne Bibliothek) ---------- */
+const HWID=(()=>{const a=[];const w='278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584'.split(',');w.forEach((v,i)=>a[32+i]=+v);
+  Object.assign(a,{196:667,214:778,220:722,228:556,246:556,252:556,223:611,215:584,150:556,151:1000,149:350,132:333,147:333,148:333,145:222,146:222,176:400,183:278});return a})();
+function pdfBytes(s){
+  s=String(s??'').replace(/≥/g,'>=').replace(/≤/g,'<=').replace(/→/g,'->').replace(/←/g,'<-').replace(/↑/g,'+').replace(/↓/g,'-').replace(/[−‑]/g,'-').replace(/[   ]/g,' ').replace(/\s+/g,' ').trim();
+  const map={'€':128,'‚':130,'„':132,'…':133,'•':149,'–':150,'—':151,'‘':145,'’':146,'“':147,'”':148};
+  let o='';for(const ch of s){const c=ch.codePointAt(0);if(c>=32&&c<127)o+=ch;else if(map[ch])o+=String.fromCharCode(map[ch]);else if(c>=160&&c<=255)o+=String.fromCharCode(c);else o+='?'}return o;
+}
+const pdfLit=b=>'('+b.replace(/[\\()]/g,m=>'\\'+m)+')';
+const pdfU16=s=>'<FEFF'+[...String(s||'')].map(ch=>{const c=ch.codePointAt(0);return c>0xffff?'003F':c.toString(16).padStart(4,'0')}).join('')+'>';
+const tw=(b,size,bold)=>{let w=0;for(let i=0;i<b.length;i++)w+=HWID[b.charCodeAt(i)]||556;return w*size/1000*(bold?1.06:1)};
+function wrapB(b,size,width){const out=[];let cur='';for(let w of b.split(' ')){const t=cur?cur+' '+w:w;if(tw(t,size)<=width){cur=t;continue}if(cur)out.push(cur);while(w.length>1&&tw(w,size)>width){let k=w.length;while(k>1&&tw(w.slice(0,k),size)>width)k--;out.push(w.slice(0,k));w=w.slice(k)}cur=w}if(cur)out.push(cur);return out.length?out:['']}
+/* Kleine PDF-Grundlage: Text, Linien, Flächen, ausfüllbare Text- und Ankreuzfelder */
+function PdfDoc(PW,PH){
+  const objs=[],add=s=>(objs.push(s),objs.length),reserve=()=>(objs.push(null),objs.length);
+  const font=b=>add(`<< /Type /Font /Subtype /Type1 /BaseFont /${b} /Encoding /WinAnsiEncoding >>`);
+  const fR=font('Helvetica'),fB=font('Helvetica-Bold'),fI=font('Helvetica-Oblique'),fZ=add('<< /Type /Font /Subtype /Type1 /BaseFont /ZapfDingbats >>');
+  const pagesId=reserve(),pages=[],fields=[],n2=v=>(+v).toFixed(2),Y=y=>n2(PH-y),FN={'':'F1',b:'F2',i:'F3'};
+  const str=(d,s)=>add(`${d.replace(/>>$/,'')} /Length ${s.length} >>\nstream\n${s}\nendstream`);
+  const D={PW,PH,
+    page(){const p={ops:[],annots:[],id:reserve()};pages.push(p);return p},
+    width:(s,size,st)=>tw(pdfBytes(s),size,st==='b'),
+    textB(p,x,y,b,size,st,col){p.ops.push(`BT /${FN[st||'']} ${size} Tf ${col||'0 0 0'} rg ${n2(x)} ${Y(y)} Td ${pdfLit(b)} Tj ET`)},
+    text(p,x,y,s,size,st,col){D.textB(p,x,y,pdfBytes(s),size,st,col)},
+    ctext(p,x1,x2,y,s,size,st,col){D.text(p,(x1+x2)/2-D.width(s,size,st)/2,y,s,size,st,col)},
+    rtext(p,x2,y,s,size,st,col){D.text(p,x2-D.width(s,size,st),y,s,size,st,col)},
+    line(p,x1,y1,x2,y2,w,col){p.ops.push(`${col||'0 0 0'} RG ${w} w ${n2(x1)} ${Y(y1)} m ${n2(x2)} ${Y(y2)} l S`)},
+    rect(p,x,y,w,h,fill,stroke,lw){p.ops.push(`${fill?fill+' rg ':''}${stroke?stroke+' RG '+(lw||0.5)+' w ':''}${n2(x)} ${Y(y+h)} ${n2(w)} ${n2(h)} re ${fill&&stroke?'B':fill?'f':'S'}`)},
+    lines:(s,size,width,st)=>wrapB(pdfBytes(s),size*(st==='b'?1.06:1),width),
+    para(p,x,y,width,s,size,st,col,lh){lh=lh||size*1.25;const L=D.lines(s,size,width,st);L.forEach((l,i)=>D.textB(p,x,y+i*lh,l,size,st,col));return y+L.length*lh},
+    field(p,name,x1,yt,x2,yb,value,size,o={}){
+      if(o.bg)D.rect(p,x1,yt,x2-x1,yb-yt,o.bg);
+      const w=x2-x1,h=yb-yt,b=pdfBytes(value||'');let fs=size||9,lines=o.single?[b]:wrapB(b,fs,w-4);
+      while(!o.single&&lines.length*fs*1.18>h-2&&fs>5.5){fs-=0.5;lines=wrapB(b,fs,w-4)}
+      const lh=fs*1.18,top=h/2+lines.length*lh/2;
+      const ap=`/Tx BMC q BT /Helv ${fs} Tf 0 0 0 rg `+(b?lines.map((l,i)=>`1 0 0 1 2 ${n2(o.single?(h-fs*0.7)/2:top-(i+1)*lh+fs*0.25)} Tm ${pdfLit(l)} Tj `).join(''):'')+'ET Q EMC';
+      const apId=str(`<< /Type /XObject /Subtype /Form /BBox [0 0 ${n2(w)} ${n2(h)}] /Resources << /Font << /Helv ${fR} 0 R >> >> >>`,ap);
+      const id=add(`<< /Type /Annot /Subtype /Widget /FT /Tx /T ${pdfLit(name)} /Rect [${n2(x1)} ${Y(yb)} ${n2(x2)} ${Y(yt)}] /F 4 /P ${p.id} 0 R${o.single?'':' /Ff 4096'} /DA (/Helv ${o.single?fs:0} Tf 0 0 0 rg) /V ${pdfU16(value||'')} /MK << >> /AP << /N ${apId} 0 R >> >>`);
+      p.annots.push(id);fields.push(id);
+    },
+    check(p,name,x,yt,s,on){
+      D.rect(p,x,yt,s,s,'1 1 1','0.3 0.3 0.3',0.6);
+      const onId=str(`<< /Type /XObject /Subtype /Form /BBox [0 0 ${n2(s)} ${n2(s)}] /Resources << /Font << /ZaDb ${fZ} 0 R >> >> >>`,`q 0 0 0 rg BT /ZaDb ${n2(s*0.85)} Tf ${n2(s*0.12)} ${n2(s*0.2)} Td (4) Tj ET Q`);
+      const offId=str(`<< /Type /XObject /Subtype /Form /BBox [0 0 ${n2(s)} ${n2(s)}] >>`,'');
+      const st=on?'/Yes':'/Off';
+      const id=add(`<< /Type /Annot /Subtype /Widget /FT /Btn /T ${pdfLit(name)} /Rect [${n2(x)} ${Y(yt+s)} ${n2(x+s)} ${Y(yt)}] /F 4 /P ${p.id} 0 R /V ${st} /AS ${st} /DA (/ZaDb 0 Tf 0 g) /MK << /CA (4) >> /AP << /N << /Yes ${onId} 0 R /Off ${offId} 0 R >> >> >>`);
+      p.annots.push(id);fields.push(id);
+    },
+    /* Optionsfeld-Gruppe: genau eine Antwort je Gruppe (alle Kästchen auf derselben Seite) */
+    radio(p,name,opts,s){
+      const pid=reserve(),kids=[];
+      const offId=str(`<< /Type /XObject /Subtype /Form /BBox [0 0 ${n2(s)} ${n2(s)}] >>`,'');
+      for(const o of opts){
+        D.rect(p,o.x,o.yt,s,s,'1 1 1','0.3 0.3 0.3',0.6);
+        const onId=str(`<< /Type /XObject /Subtype /Form /BBox [0 0 ${n2(s)} ${n2(s)}] /Resources << /Font << /ZaDb ${fZ} 0 R >> >> >>`,`q 0 0 0 rg BT /ZaDb ${n2(s*0.85)} Tf ${n2(s*0.12)} ${n2(s*0.2)} Td (4) Tj ET Q`);
+        const id=add(`<< /Type /Annot /Subtype /Widget /Parent ${pid} 0 R /Rect [${n2(o.x)} ${Y(o.yt+s)} ${n2(o.x+s)} ${Y(o.yt)}] /F 4 /P ${p.id} 0 R /AS /Off /DA (/ZaDb 0 Tf 0 g) /MK << /CA (4) >> /AP << /N << /${o.v} ${onId} 0 R /Off ${offId} 0 R >> >> >>`);
+        p.annots.push(id);kids.push(id)}
+      objs[pid-1]=`<< /FT /Btn /Ff 49152 /T ${pdfLit(name)} /V /Off /Kids [${kids.map(k=>k+' 0 R').join(' ')}] >>`;fields.push(pid);
+    },
+    out(title){
+      for(const pg of pages){const cid=str('<< >>',pg.ops.join('\n'));
+        objs[pg.id-1]=`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /Font << /F1 ${fR} 0 R /F2 ${fB} 0 R /F3 ${fI} 0 R /ZaDb ${fZ} 0 R >> >> /Contents ${cid} 0 R /Annots [${pg.annots.map(a=>a+' 0 R').join(' ')}] >>`}
+      objs[pagesId-1]=`<< /Type /Pages /Kids [${pages.map(x=>x.id+' 0 R').join(' ')}] /Count ${pages.length} >>`;
+      const cat=add(`<< /Type /Catalog /Pages ${pagesId} 0 R /AcroForm << /Fields [${fields.map(f=>f+' 0 R').join(' ')}] /DR << /Font << /Helv ${fR} 0 R /ZaDb ${fZ} 0 R >> >> /DA (/Helv 0 Tf 0 g) >> >>`);
+      const info=add(`<< /Title ${pdfU16(title)} /Producer (KGG Uebungsbatterie) >>`);
+      let out='%PDF-1.7\n%\xE2\xE3\xCF\xD3\n';const off=[];
+      objs.forEach((o,i)=>{off.push(out.length);out+=`${i+1} 0 obj\n${o}\nendobj\n`});
+      const x=out.length;out+=`xref\n0 ${objs.length+1}\n0000000000 65535 f \n`+off.map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('');
+      out+=`trailer\n<< /Size ${objs.length+1} /Root ${cat} 0 R /Info ${info} 0 R >>\nstartxref\n${x}\n%%EOF\n`;
+      const u=new Uint8Array(out.length);for(let i=0;i<out.length;i++)u[i]=out.charCodeAt(i)&255;return u;
+    }};
+  return D;
+}
+
+/* Trainingsplan (A4 quer) im Format der KGG-Vorlage: Ziele eingetragen, Übungen mit Kurzbeschreibung */
+function makePlanPdf(){
+  const D=PdfDoc(842,595),TEAL='0.118 0.310 0.353',GRID='0.66 0.71 0.73',INK='0.15 0.15 0.15',MUTE='0.38 0.41 0.43',BOT=562;
+  /* Spalten: Nr | Übung | Beschreibung | Last | Umfang | Feedback – Übung und Beschreibung sind vorausgefüllte, änderbare Felder */
+  const C=[40,64,212,446,524,668,806],gl=goalLists();
+  const head=p=>{D.text(p,40,53,'Individueller KGG-Trainingsplan',22,'b',TEAL);D.line(p,40,62,806,62,1.1,TEAL)};
+  let p=D.page(),y=0;head(p);
+  D.text(p,40,88,'Patientenname:',8.5,'b',TEAL);D.line(p,120,90,408,90,0.6,GRID);D.field(p,'patientenname',122,75,408,89,'',10);
+  D.text(p,438,88,'Erstellt am:',8.5,'b',TEAL);D.line(p,498,90,806,90,0.6,GRID);D.field(p,'erstellt_am',500,75,806,89,'',10);
+  D.text(p,40,110,'Patientenziele:',8.5,'b',TEAL);D.text(p,438,110,'Therapeutische Ziele (SMART):',8.5,'b',TEAL);
+  [0,1,2].forEach(i=>{const y0=116+i*27;
+    D.text(p,40,y0+14,(i+1)+'.',8.5,'',INK);D.line(p,54,y0+24,408,y0+24,0.6,GRID);D.field(p,'patientenziel_'+(i+1),56,y0+1,408,y0+23,gl.pz[i]||'',8.5);
+    D.text(p,438,y0+14,(i+1)+'.',8.5,'',INK);D.line(p,452,y0+24,806,y0+24,0.6,GRID);D.field(p,'therapieziel_'+(i+1),454,y0+1,806,y0+23,gl.tz[i]||'',8.5);});
+  const hdr=()=>{D.line(p,C[0],y,C[6],y,1.1,TEAL);
+    D.ctext(p,C[1],C[2],y+18,'Übung',9.5,'b',TEAL);D.ctext(p,C[2],C[3],y+18,'Beschreibung',9.5,'b',TEAL);D.ctext(p,C[3],C[4],y+18,'Last',9.5,'b',TEAL);
+    D.ctext(p,C[4],C[5],y+14,'Umfang',9.5,'b',TEAL);D.ctext(p,C[4],C[5],y+23,'(z. B. 15/15/15 Wdh)',6.5,'',TEAL);D.ctext(p,C[5],C[6],y+18,'Feedback',9.5,'b',TEAL);
+    y+=30;D.line(p,C[0],y,C[6],y,1.1,TEAL)};
+  const section=(key,title,minRows,minH,first)=>{
+    if(!first){p=D.page();head(p);D.text(p,40,100,'Trainingsübersicht: '+title,11,'b',TEAL);y=110}
+    else{D.text(p,40,214,'Trainingsübersicht: '+title,11,'b',TEAL);y=222}
+    hdr();let top=y;
+    const close=()=>{for(const x of C.slice(1,6))D.line(p,x,top,x,y,0.5,GRID);D.line(p,C[0],y,C[6],y,1.1,TEAL)};
+    /* Zeilenhöhe nach dem längsten Inhalt (Name, Beschreibung, Umfang) */
+    const rows=plan.filter(x=>x.sec===key).map(it=>{const e=M.exMap[it.nr],nm=titel(it),ds=beschr(it),um=umf(it);
+      const nl=D.lines(nm,9.5,C[2]-C[1]-6).length,dl=ds?D.lines(ds,8,C[3]-C[2]-6).length:0,ul=D.lines(um,8.5,C[5]-C[4]-6).length;
+      return{it,e,nm,ds,um,h:Math.max(minH,nl*11.5+8,dl*9.6+8,ul*10.5+8)}});
+    const n=Math.max(minRows,rows.length);
+    for(let i=0;i<n;i++){const r=rows[i],h=r?r.h:minH,k=key.toLowerCase()+(i+1);
+      if(y+h>BOT){if(!r)break;close();p=D.page();head(p);D.text(p,40,100,'Trainingsübersicht: '+title+' (Fortsetzung)',11,'b',TEAL);y=110;hdr();top=y}
+      if(y>top)D.line(p,C[0],y,C[6],y,0.5,GRID);
+      D.text(p,46,y+(r?16:h/2+3),(i+1)+'.',9,'b',TEAL);
+      D.field(p,k+'_uebung',C[1]+2,y+2,C[2]-2,y+h-2,r?r.nm:'',9.5);
+      D.field(p,k+'_beschreibung',C[2]+2,y+2,C[3]-2,y+h-2,r?r.ds:'',8);
+      D.field(p,k+'_last',C[3]+2,y+2,C[4]-2,y+h-2,r?r.it.last||'':'',9);
+      D.field(p,k+'_umfang',C[4]+2,y+2,C[5]-2,y+h-2,r?r.um:'',8.5);
+      D.field(p,k+'_feedback',C[5]+2,y+2,C[6]-2,y+h-2,'',9);y+=h}
+    close();
+  };
+  section('WU','Warm-up',5,34,true);section('HT','Hauptteil',6,44,false);section('CD','Cool-down',3,34,false);
+  if(y+80>BOT){p=D.page();head(p);y=90}
+  D.text(p,40,y+28,'Legende:',8.5,'b',TEAL);
+  [['Last:','Gewicht, Widerstandsstufe oder sonstige Belastungsangabe.'],['Umfang:','Sätze mit Wiederholungen bzw. Zeit, z. B. 15/15/15 Wdh je Seite = 3 Sätze à 15 Wiederholungen je Seite; 30/30 Sek = 2 × 30 Sekunden.'],['Feedback:','Rückmeldung des Patienten zur Übung, z. B. Anstrengung, Schmerz, Ausführung oder Anmerkungen.']]
+    .forEach(([a,t],i)=>{const yy=y+43+i*12;D.text(p,40,yy,'•',7,'',INK);D.text(p,48,yy,a,7,'b',INK);D.text(p,92,yy,t,7,'',INK)});
+  D.text(p,40,y+86,'Bei ungewohnten Schmerzen, Schwindel oder Atemnot die Übung abbrechen und beim nächsten Termin ansprechen.',7,'i',MUTE);
+  return D.out('Individueller KGG-Trainingsplan');
+}
+
+/* ---------- Assessment-Bögen: führen durch Durchführung bzw. Fragebogen und Auswertung ---------- */
+const ASSESS={
+  borg:{k:'borg',title:'Borg CR10 – Atemnot bei Belastung',goal:'Dyspnoe',labels:['Borg CR10'],art:'Skala · Therapeut fragt vor und nach einer Belastung ab · unter 1 min'},
+  mmrc:{k:'mmrc',title:'mMRC – Atemnot im Alltag',goal:'Dyspnoe',labels:['mMRC'],art:'Skala · eine Frage · unter 1 min'},
+  dhi:{k:'dhi',title:'Dizziness Handicap Inventory (DHI)',goal:'Schwindel',labels:['DHI'],art:'Fragebogen zum Mitgeben · 25 Fragen · ca. 5–10 min'},
+  fesi:{k:'fesi',title:'Short FES-I – Sorge vor Stürzen',goal:'Sturzrisiko',labels:['Short FES-I'],art:'Fragebogen zum Mitgeben · 7 Fragen · ca. 2 min'},
+  tug:{k:'tug',title:'Timed Up and Go (TUG)',goal:'Sturzrisiko',labels:['Timed Up and Go'],art:'Test durch Therapeut · ca. 1–2 min'},
+  tsk:{k:'tsk',title:'Tampa-Skala für Kinesiophobie, Kurzform (TSK-11)',goal:'Bewegungsangst',labels:['TSK-11'],art:'Fragebogen zum Mitgeben · 11 Fragen · ca. 3 min'}
+};
+const assessFor=label=>Object.values(ASSESS).find(a=>a.labels.some(l=>l.toLowerCase()===String(label||'').trim().toLowerCase()));
+const assessOfGoal=name=>Object.values(ASSESS).filter(a=>a.goal===name).map(a=>a.k);
+function makeAssessPdf(keys){
+  keys=(keys&&keys.length?keys:Object.keys(ASSESS)).filter(k=>ASSESS[k]);
+  const D=PdfDoc(595,842),L=40,R=555,BOT=792,INK='0 0 0',MUTE='0.40 0.40 0.40',GREY='0.93 0.93 0.93',SHADE='0.965 0.965 0.965',TEAL='0.118 0.310 0.353',LINE='0.55 0.55 0.55';
+  let p=null,y=0,pg=0,cur=null;
+  const vorl=n=>{const z=M.bz.find(b=>b.name===n);return z?`SMART-Vorlage ${z.nr?z.nr+' ':''}„${z.name}“`:'SMART-Ziel in der App'};
+  const newPage=()=>{p=D.page();pg++;D.text(p,L,34,'KGG · Assessments',7.5,'',MUTE);D.rtext(p,R,815,'Seite '+pg,7,'',MUTE);y=46};
+  const cont=()=>{newPage();D.text(p,L,y+10,cur.title+' (Fortsetzung)',10,'b',TEAL);y+=20};
+  const need=h=>{if(y+h>BOT)cont()};
+  const fld=(n,x1,yt,x2,yb,size)=>D.field(p,n,x1,yt,x2,yb,'',size||9,{bg:GREY});
+  const cb=(n,x,yt,label,size)=>{D.check(p,n,x,yt,9,false);if(!label)return x+13;D.text(p,x+13,yt+7.5,label,size||8.5);return x+13+D.width(label,size||8.5)+12};
+  const P=(t,o={})=>{const s=o.size||8.8,lh=s*1.32,x=L+(o.ind||0),ls=D.lines(t,s,R-x,o.st);need(ls.length*lh+2);ls.forEach((l,i)=>D.textB(p,x,y+s+i*lh,l,s,o.st,o.col||INK));y+=ls.length*lh+(o.after??3)};
+  const SH=t=>{need(34);y+=6;D.text(p,L,y+10,t,10,'b',TEAL);y+=17};
+  const steps=arr=>arr.forEach((t,i)=>{const s=8.8,lh=11.6,x=L+14,ls=D.lines(t,s,R-x);need(ls.length*lh+3);D.text(p,L+2,y+s,(i+1)+'.',s,'b',TEAL);ls.forEach((l,j)=>D.textB(p,x,y+s+j*lh,l,s,'',INK));y+=ls.length*lh+3});
+  /* grau hinterlegter Kasten für den Therapeuten-Teil */
+  const boxStart=h=>{need((h||120)+22);y+=6;const b={pp:p,i:p.ops.length,y0:y};D.text(p,L+2,y+11,'Auswertung (Therapeut)',10,'b',TEAL);y+=18;return b};
+  const boxEnd=b=>{y+=4;if(b.pp===p){D.rect(p,L-6,b.y0-4,R-L+12,y-b.y0+4,'0.95 0.97 0.975','0.70 0.78 0.80',0.6);p.ops.splice(b.i,0,p.ops.pop())}y+=6};
+  const start=a=>{cur=a;newPage();
+    D.text(p,L,y+16,a.title,15,'b',TEAL);y+=26;
+    D.text(p,L,y+8,a.art+' · Ziel in der App: '+vorl(a.goal),8,'',MUTE);y+=14;D.line(p,L,y,R,y,0.9,TEAL);y+=10;
+    D.text(p,L,y+11,'Name:',8.5,'b');fld(a.k+'_name',L+32,y,300,y+15);D.text(p,310,y+11,'Datum:',8.5,'b');fld(a.k+'_datum',344,y,410,y+15);
+    const cx=cb(a.k+'_befund',422,y+3,'Befund');cb(a.k+'_verlauf',cx,y+3,'Verlauf');y+=26};
+  /* Fragebogen-Raster: je Zeile genau eine Antwort (Optionsfelder) */
+  const matrix=(a,cols,items,o={})=>{
+    const cw=o.cw||52,n=cols.length,xq=L+20,qW=R-xq-n*cw-8,cx=j=>R-n*cw+j*cw;
+    const hdr=()=>{const s=7.4,lh=8.8,H=Math.max(...cols.map(c=>D.lines(c.l,s,cw-4,'b').length))*lh+(o.pts?11:0)+6;
+      need(H+24);cols.forEach((c,j)=>{D.lines(c.l,s,cw-4,'b').forEach((l,i)=>D.textB(p,cx(j)+cw/2-tw(l,s,true)/2,y+s+i*lh,l,s,'b',INK));if(o.pts)D.ctext(p,cx(j),cx(j)+cw,y+H-5,'('+c.pts+')',7,'',MUTE)});
+      y+=H;D.line(p,L,y,R,y,0.6,LINE)};
+    hdr();
+    items.forEach((t,i)=>{const s=8.8,lh=11,ls=D.lines(t,s,qW),h=Math.max(20,ls.length*lh+9);
+      if(y+h>BOT){D.line(p,L,y,R,y,0.6,LINE);cont();hdr()}
+      if(i%2===0)D.rect(p,L,y,R-L,h,SHADE);
+      D.text(p,L+2,y+s+4,(i+1)+'.',s,'b',TEAL);ls.forEach((l,j)=>D.textB(p,xq,y+s+4+j*lh,l,s,'',INK));
+      D.radio(p,`${a.k}_${i+1}`,cols.map((c,j)=>({x:cx(j)+cw/2-5,yt:y+h/2-5,v:'a'+j})),10);y+=h});
+    D.line(p,L,y,R,y,0.6,LINE);y+=8};
+  const count=(a,cols)=>cols.filter(c=>c.pts).forEach(c=>{need(21);D.text(p,L+14,y+11,`Anzahl „${c.l}“:`,8.8);fld(`${a.k}_anz_${c.k}`,L+185,y,L+223,y+15);D.text(p,L+231,y+11,`× ${c.pts} =`,8.8);fld(`${a.k}_pkt_${c.k}`,L+265,y,L+303,y+15);D.text(p,L+309,y+11,'Punkte',8.8);y+=20});
+  const sum=(a,label,range)=>{need(24);D.text(p,L+14,y+12,label,9,'b');fld(a.k+'_ergebnis',L+185,y,L+249,y+17,10);D.text(p,L+257,y+12,range,8,'',MUTE);y+=24};
+  const verlauf=(a,unit)=>{need(22);D.text(p,L+14,y+11,'Bei Verlauf – Vorwert:',8.8);fld(a.k+'_vorwert',L+185,y,L+249,y+15);D.text(p,L+257,y+11,'Veränderung:',8.8);fld(a.k+'_veraenderung',L+317,y,L+381,y+15);D.text(p,L+387,y+11,unit,8.8,'',MUTE);y+=21};
+  const interp=(a,rows)=>rows.forEach((t,i)=>{need(15);cb(`${a.k}_wertung_${i+1}`,L+14,y+2,t,8.3);y+=14.5});
+  const app=t=>P('Übertrag in die App: '+t,{size:8.6,st:'b',ind:14,after:2});
+  const src=t=>P(t,{size:6.8,st:'i',col:MUTE,after:0});
+  const G2=t=>{need(16);D.text(p,L+14,y+10,t,8.8,'b');y+=15};
+
+  const A={
+    borg(a){start(a);
+      SH('Durchführung');
+      steps(['Belastung festlegen und unten eintragen (z. B. 6 min Gehen, 2 Etagen Treppe, 5 min Ergometer mit 50 W). Beim Re-Test genau dieselbe Belastung.',
+        'Vor der Belastung die Skala zeigen und fragen: „Wie stark ist Ihre Atemnot im Moment?“ Wert unter „vorher“ ankreuzen.',
+        'Direkt nach der Belastung (innerhalb von 30 s) erneut fragen und unter „nachher“ ankreuzen. Gewertet wird das Gefühl der Atemnot, nicht der Puls.']);
+      need(22);D.text(p,L+14,y+11,'Belastung:',8.8,'b');fld('dysp_belastung',L+72,y,R,y+15);y+=23;
+      const sc=[['0','überhaupt keine Atemnot'],['0,5','sehr, sehr leicht (gerade wahrnehmbar)'],['1','sehr leicht'],['2','leicht'],['3','mäßig'],['4','etwas schwer'],['5','schwer'],['6',''],['7','sehr schwer'],['8',''],['9',''],['10','sehr, sehr schwer (maximal)']];
+      const rh=15,X1=L+260,X2=L+320;need(16+sc.length*rh+6);
+      D.text(p,L+14,y+10,'Wert',8,'b');D.text(p,L+48,y+10,'Beschreibung',8,'b');D.ctext(p,X1-10,X1+20,y+10,'vorher',8,'b');D.ctext(p,X2-10,X2+20,y+10,'nachher',8,'b');y+=14;D.line(p,L+10,y,X2+40,y,0.6,LINE);
+      const y0=y;sc.forEach(([v,t],i)=>{if(i%2===0)D.rect(p,L+10,y,X2+30-L,rh,SHADE);D.text(p,L+16,y+10.5,v,9,'b');D.text(p,L+48,y+10.5,t,8.6);y+=rh});
+      ['vorher','nachher'].forEach((w,j)=>D.radio(p,'dysp_borg_'+w,sc.map((s,i)=>({x:(j?X2:X1)-5+10,yt:y0+i*rh+2.5,v:'v'+s[0].replace(',','')})),10));
+      D.line(p,L+10,y,X2+40,y,0.6,LINE);y+=8;
+      let b=boxStart(135);
+      need(22);D.text(p,L+14,y+11,'Borg vorher:',8.8);fld('dysp_borg_wert_vorher',L+80,y,L+120,y+15);D.text(p,L+132,y+11,'nachher:',8.8);fld('dysp_borg_wert_nachher',L+174,y,L+214,y+15);D.text(p,L+222,y+11,'(Ausgangswert für das Ziel = „nachher“)',8,'',MUTE);y+=21;
+      verlauf(a,'Punkte');
+      interp(a,['Veränderung um mindestens 1 Punkt bei gleicher Belastung: klinisch relevant (Ries 2005)']);
+      P('Sicherheit: Atemnot ab 7 schon bei geringer Belastung, Brustschmerz, Schwindel oder Blaufärbung der Lippen – Belastung beenden, Red Flags (Befundbogen S. 1) prüfen, ärztlich abklären lassen.',{size:8.2,ind:14,after:4});
+      app(`${vorl(a.goal)}, Assessment „Borg CR10“, Wert „nachher“ als Ausgangswert.`);boxEnd(b);
+      src('Quellen: Borg 1982 (CR10-Skala); Ries 2005 (minimale relevante Veränderung).');
+    },
+    mmrc(a){start(a);
+      SH('Durchführung');
+      P('Fragen: „Welche Aussage beschreibt Ihre Atemnot im Alltag am besten?“ Genau eine Aussage ankreuzen.',{after:5});
+      const mm=['Atemnot nur bei starker körperlicher Anstrengung.','Atemnot beim schnellen Gehen in der Ebene oder beim Gehen einer leichten Steigung.','Geht wegen Atemnot in der Ebene langsamer als Gleichaltrige oder muss beim Gehen im eigenen Tempo stehen bleiben, um Luft zu holen.','Muss nach etwa 100 m oder nach wenigen Minuten Gehen in der Ebene stehen bleiben, um Luft zu holen.','Zu kurzatmig, um das Haus zu verlassen, oder Atemnot schon beim An- und Ausziehen.'];
+      const rows=mm.map(t=>{const ls=D.lines(t,8.8,R-L-100);return{ls,h:Math.max(18,ls.length*11+7)}});need(rows.reduce((s,r)=>s+r.h,0)+8);
+      const opt=[];rows.forEach((r,i)=>{if(i%2===0)D.rect(p,L+10,y,R-L-10,r.h,SHADE);opt.push({x:L+16,yt:y+r.h/2-5,v:'g'+i});D.text(p,L+34,y+r.h/2+3,'Grad '+i,8.8,'b');r.ls.forEach((l,j)=>D.textB(p,L+80,y+r.h/2+3-(r.ls.length-1)*5.5+j*11,l,8.8,'',INK));y+=r.h});
+      D.radio(p,'dysp_mmrc',opt,10);y+=8;
+      const b=boxStart(120);
+      sum(a,'mMRC-Grad:','0–4');
+      interp(a,['Grad 0–1: Atemnot erst bei stärkerer Belastung','Grad 2 und mehr: deutliche Atemnot im Alltag (Schwelle nach GOLD)']);
+      P('Der mMRC-Grad ändert sich langsam – als Ziel eher für längere Behandlungsserien geeignet; für kurze Serien Borg CR10 nutzen.',{size:8.2,ind:14,after:4});
+      app(`${vorl(a.goal)}, Assessment „mMRC“, Grad als Ausgangswert.`);boxEnd(b);
+      src('Quellen: Bestall 1999 (MRC-Dyspnoeskala); GOLD-Report (Schwelle mMRC ≥ 2).');
+    },
+    dhi(a){start(a);
+      SH('Anleitung');
+      P('Diese Fragen erfassen, wie sehr Schwindel oder Unsicherheit Ihren Alltag beeinträchtigen. Bitte beantworten Sie jede Frage mit „Ja“, „Manchmal“ oder „Nein“ – bezogen auf Ihre Schwindelbeschwerden. Kreuzen Sie in jeder Zeile genau eine Antwort an.',{after:6});
+      const cols=[{l:'Ja',k:'ja',pts:4},{l:'Manchmal',k:'manchmal',pts:2},{l:'Nein',k:'nein',pts:0}];
+      matrix(a,cols,['Verstärkt sich Ihr Schwindel, wenn Sie nach oben schauen?','Fühlen Sie sich wegen Ihres Schwindels frustriert?','Schränken Sie wegen Ihres Schwindels Reisen (beruflich oder privat) ein?','Verstärkt sich Ihr Schwindel, wenn Sie durch die Gänge eines Supermarkts gehen?','Haben Sie wegen Ihres Schwindels Schwierigkeiten, sich ins Bett zu legen oder aus dem Bett aufzustehen?','Schränkt Ihr Schwindel Ihre Teilnahme an gesellschaftlichen Aktivitäten deutlich ein, z. B. Essen gehen, Kino, Tanzen oder Feiern?','Haben Sie wegen Ihres Schwindels Schwierigkeiten beim Lesen?','Verstärken anstrengendere Tätigkeiten wie Sport, Tanzen oder Hausarbeit (z. B. Fegen, Geschirr wegräumen) Ihren Schwindel?','Haben Sie wegen Ihres Schwindels Angst, das Haus ohne Begleitung zu verlassen?','Ist Ihnen Ihr Schwindel vor anderen Menschen unangenehm?','Verstärken schnelle Kopfbewegungen Ihren Schwindel?','Meiden Sie wegen Ihres Schwindels Höhen?','Verstärkt sich Ihr Schwindel, wenn Sie sich im Bett umdrehen?','Fällt es Ihnen wegen Ihres Schwindels schwer, anstrengende Haus- oder Gartenarbeit zu erledigen?','Haben Sie wegen Ihres Schwindels Angst, andere könnten denken, Sie seien betrunken?','Fällt es Ihnen wegen Ihres Schwindels schwer, allein spazieren zu gehen?','Verstärkt sich Ihr Schwindel, wenn Sie auf dem Gehweg gehen?','Fällt es Ihnen wegen Ihres Schwindels schwer, sich zu konzentrieren?','Fällt es Ihnen wegen Ihres Schwindels schwer, nachts im Dunkeln durch Ihre Wohnung zu gehen?','Haben Sie wegen Ihres Schwindels Angst, allein zu Hause zu bleiben?','Fühlen Sie sich durch Ihren Schwindel beeinträchtigt oder behindert?','Belastet Ihr Schwindel die Beziehung zu Familie oder Freunden?','Fühlen Sie sich wegen Ihres Schwindels niedergeschlagen?','Beeinträchtigt Ihr Schwindel Ihre Arbeit oder Ihre Aufgaben im Haushalt?','Verstärkt sich Ihr Schwindel, wenn Sie sich nach vorn beugen?']);
+      const b=boxStart(240);
+      G2('1. Antworten zählen und gewichten');count(a,cols);
+      G2('2. Summe bilden');sum(a,'DHI-Summe:','Punkte (0–100, weniger ist besser)');verlauf(a,'Punkte');
+      G2('3. Einordnen');interp(a,['0–30 Punkte: leichte Beeinträchtigung','31–60 Punkte: mäßige Beeinträchtigung','61–100 Punkte: schwere Beeinträchtigung','Verlauf: Verbesserung um mindestens 18 Punkte – klinisch relevant']);
+      app(`${vorl(a.goal)}, Assessment „DHI“, Summe als Ausgangswert.`);boxEnd(b);
+      src('Quellen: Jacobson & Newman 1990 (DHI, relevante Veränderung 18 Punkte); Whitney 2004 (Einteilung). Deutsche Arbeitsfassung – für Gutachten oder Studien die validierte deutsche Version (Kurre 2009) verwenden.');
+    },
+    fesi(a){start(a);
+      SH('Anleitung');
+      P('Wir möchten wissen, wie besorgt Sie sind, bei den folgenden Tätigkeiten hinzufallen. Denken Sie daran, wie Sie die Tätigkeit normalerweise ausführen. Wenn Sie eine Tätigkeit zurzeit nicht ausführen, stellen Sie sich vor, wie besorgt Sie wären, wenn Sie sie ausführen müssten. Kreuzen Sie in jeder Zeile genau eine Antwort an.',{after:6});
+      const cols=[{l:'gar nicht besorgt',k:'1',pts:1},{l:'etwas besorgt',k:'2',pts:2},{l:'ziemlich besorgt',k:'3',pts:3},{l:'sehr besorgt',k:'4',pts:4}];
+      matrix(a,cols,['Sich an- oder ausziehen','Ein Bad nehmen oder duschen','Von einem Stuhl aufstehen oder sich hinsetzen','Treppen hinauf- oder hinuntergehen','Nach etwas über Kopfhöhe oder auf dem Boden greifen','Eine Steigung hinauf- oder hinuntergehen','Eine Veranstaltung mit anderen besuchen (z. B. Gottesdienst, Familientreffen, Vereinstreffen)'],{pts:true,cw:56});
+      const b=boxStart(280);
+      G2('1. Antworten zählen und gewichten');count(a,cols);
+      G2('2. Summe bilden');sum(a,'Short-FES-I-Summe:','Punkte (7–28, weniger ist besser)');
+      P('Höchstens 1 Antwort fehlt: Mittelwert der übrigen Antworten × 7, gerundet. Fehlen mehr, den Bogen erneut ausfüllen lassen.',{size:8.2,ind:14,after:4});verlauf(a,'Punkte');
+      G2('3. Einordnen');interp(a,['7–8 Punkte: geringe Sorge vor Stürzen','9–13 Punkte: mittlere Sorge vor Stürzen','14–28 Punkte: hohe Sorge vor Stürzen']);
+      app(`${vorl(a.goal)}, Assessment „Short FES-I“, Summe als Ausgangswert.`);boxEnd(b);
+      src('Quellen: Kempen 2008 (Short FES-I); Delbaere 2010 (Einteilung). Deutsche Fassung des Prevention of Falls Network Europe (ProFaNE) – Wortlaut vor Einsatz mit der offiziellen Fassung abgleichen.');
+    },
+    tug(a){start(a);
+      SH('Material');P('Stuhl mit Armlehnen (Sitzhöhe ca. 46 cm), Markierung am Boden in 3 m Abstand, Stoppuhr. Gewohnte Schuhe und gewohntes Gehhilfsmittel.',{after:4});
+      SH('Durchführung');
+      steps(['Ausgangsstellung: Rücken an der Lehne, Arme auf den Armlehnen, Füße am Boden.','Anweisung: „Auf ‚Los‘ stehen Sie auf, gehen in Ihrem normalen, sicheren Tempo bis zur Markierung, drehen um, gehen zurück und setzen sich wieder hin.“','Einmal zur Probe durchführen lassen (wird nicht gewertet).','Zeit messen ab „Los“, bis der Rücken wieder die Lehne berührt. Seitlich mitgehen und absichern.','Hilfsmittel und Auffälligkeiten notieren. Beim Re-Test gleiche Bedingungen (Stuhl, Schuhe, Hilfsmittel).']);
+      need(40);y+=4;D.text(p,L+14,y+10,'Hilfsmittel:',8.8,'b');let cx=L+80;['keines','Gehstock','Unterarmgehstützen','Rollator'].forEach((t,i)=>{cx=cb('tug_hilfsmittel_'+(i+1),cx,y+2,t)});D.text(p,cx,y+10,'sonst.:',8.8);fld('tug_hilfsmittel_sonst',cx+30,y-1,R,y+13);y+=20;
+      D.text(p,L+14,y+11,'Zeit Versuch 1:',8.8,'b');fld('tug_v1',L+90,y,L+130,y+15);D.text(p,L+134,y+11,'s',8.8);D.text(p,L+160,y+11,'Versuch 2 (optional):',8.8);fld('tug_v2',L+256,y,L+296,y+15);D.text(p,L+300,y+11,'s',8.8);y+=24;
+      G2('Beobachtung');
+      ['Aufstehen nur mit Schwung oder mehreren Versuchen','Unsicherheit oder Schwanken beim Gehen','Kleine oder unregelmäßige Schritte','Unsicher beim Wenden','Festhalten an Wand oder Möbeln','Unkontrolliertes Hinsetzen („Plumpsen“)'].forEach((t,i)=>{need(15);cb('tug_beob_'+(i+1),L+14,y+2,t,8.5);y+=14.5});
+      const b=boxStart(180);
+      sum(a,'TUG-Zeit:','Sekunden (schnellster gültiger Versuch)');verlauf(a,'s');
+      interp(a,['unter 10 s: normale Mobilität','10 bis unter 13,5 s: leicht verlangsamt','ab 13,5 s: erhöhtes Sturzrisiko','über 30 s: deutlich eingeschränkte Mobilität, Unterstützung im Alltag nötig']);
+      P('Die Zeit allein sagt wenig über die Ursache: Beobachtungen oben für die Übungsauswahl nutzen (z. B. Aufstehen: Beinkraft, Wenden: Gleichgewicht).',{size:8.2,ind:14,after:4});
+      app(`${vorl(a.goal)}, Assessment „Timed Up and Go“, Zeit in s als Ausgangswert.`);boxEnd(b);
+      src('Quellen: Podsiadlo & Richardson 1991 (TUG, Einteilung 10 s / 30 s); Shumway-Cook 2000 (Sturzrisiko ab 13,5 s).');
+    },
+    tsk(a){start(a);
+      SH('Anleitung');
+      P('Die folgenden Aussagen betreffen Ihre Beschwerden und Bewegung. Bitte kreuzen Sie an, wie sehr Sie jeder Aussage zustimmen. Es gibt keine richtigen oder falschen Antworten. Kreuzen Sie in jeder Zeile genau eine Antwort an.',{after:6});
+      const cols=[{l:'stimme überhaupt nicht zu',k:'1',pts:1},{l:'stimme eher nicht zu',k:'2',pts:2},{l:'stimme eher zu',k:'3',pts:3},{l:'stimme voll zu',k:'4',pts:4}];
+      matrix(a,cols,['Ich habe Angst, mich zu verletzen, wenn ich mich körperlich betätige.','Wenn ich versuchen würde, meine Beschwerden zu überwinden, würden meine Schmerzen zunehmen.','Mein Körper sagt mir, dass mit mir etwas gefährlich nicht in Ordnung ist.','Meine Beschwerden werden von anderen nicht ernst genug genommen.','Durch meine Verletzung ist mein Körper für den Rest meines Lebens gefährdet.','Schmerz bedeutet immer, dass ich meinen Körper verletzt habe.','Unnötige Bewegungen zu vermeiden ist das Sicherste, was ich tun kann, damit meine Schmerzen nicht schlimmer werden.','Ich hätte nicht so starke Schmerzen, wenn in meinem Körper nicht etwas Gefährliches vor sich ginge.','Der Schmerz zeigt mir, wann ich mit dem Training aufhören muss, damit ich mich nicht verletze.','Ich kann nicht alles tun, was andere tun, weil ich mich zu leicht verletze.','Niemand sollte sich körperlich betätigen müssen, wenn er Schmerzen hat.'],{pts:true,cw:56});
+      const b=boxStart(265);
+      G2('1. Antworten zählen und gewichten');count(a,cols);
+      G2('2. Summe bilden');sum(a,'TSK-11-Summe:','Punkte (11–44, weniger ist besser)');verlauf(a,'Punkte');
+      G2('3. Einordnen');
+      P('Es gibt keine festen Grenzwerte: Je höher die Summe, desto stärker die Bewegungsangst. Entscheidend ist der Verlauf.',{size:8.2,ind:14,after:3});
+      interp(a,['Verlauf: Verbesserung um mindestens 4 Punkte – klinisch relevant']);
+      app(`${vorl(a.goal)}, Assessment „TSK-11“, Summe als Ausgangswert. Übungen aus den Patientenzielen in kleinen Schritten steigern.`);boxEnd(b);
+      src('Quelle: Woby 2005 (TSK-11, relevante Veränderung 4 Punkte). Deutsche Arbeitsfassung – für Gutachten oder Studien die validierte deutsche Version verwenden.');
+    }
+  };
+  keys.forEach(k=>A[k](ASSESS[k]));
+  return D.out('KGG-Assessments');
+}
+const assessFile=k=>'KGG_Assessment_'+ASSESS[k].labels[0].replace(/[^A-Za-z0-9]+/g,'_')+'.pdf';
+function assessPdf(k){try{savePdf(makeAssessPdf([k]),assessFile(k))}catch(err){toast('PDF-Fehler: '+err.message)}}
+function savePdf(bytes,name){
+  const blob=new Blob([bytes],{type:'application/pdf'});
+  const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  if(ios&&navigator.canShare){try{const file=new File([blob],name,{type:'application/pdf'});if(navigator.canShare({files:[file]})){navigator.share({files:[file],title:name}).catch(()=>{});return}}catch(e){}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},5000);toast('PDF erstellt: '+name);
+}
+
+let undo=null;
+const confirmBox=m=>{try{return window.confirm(m)}catch(e){return true}};
+
+/* ---------- Reiter Befundziele: SMART-Vorlagen + Assessment-Bögen ---------- */
+function vBz(){
+  const tokHl=v=>esc(v).replace(/\[([^\]]+)\]/g,'<span class="tk">$1</span>');
+  return `<h2>Befundziele</h2><p class="lead">SMART-Vorlagen für den Übungsfinder: welche Lücke was enthält, wo der Ausgangswert im Befundbogen steht und wie der Verlauf geprüft wird. Gepflegt werden sie im Blatt „Befundziele“ der Excel.</p>
+  <h3 style="margin:6px 0 6px">Assessment-Bögen</h3><p class="lead" style="margin-top:0">Ausfüllbare Bögen, die durch Test bzw. Fragebogen und Auswertung führen – Fragebögen zum Mitgeben, Skalen und Tests mit Anleitung.</p>
+  <div class="fact" style="margin:0 0 18px">${Object.values(ASSESS).map(a=>`<button class="btn" type="button" data-apdf="${a.k}">${esc(a.title)}</button>`).join('')}</div>
+  <div class="adl">${M.bz.map(z=>`<article class="card"><h3>${esc((z.nr?z.nr+'. ':'')+z.name)}</h3>${z.vor?`<p class="sent0">${tokHl(z.vor)}</p>`:''}<dl class="kv">${z.aus?`<dt>Auswahl</dt><dd>${esc(z.aus)}</dd>`:''}${z.mess?`<dt>Messung</dt><dd>${lk(z.mess)}</dd>`:''}${z.check?`<dt>Verlaufs-Check</dt><dd>${esc(z.check)}</dd>`:''}${z.dos?`<dt>Dosierung</dt><dd>${lk(z.dos)}</dd>`:''}${z.smart?`<dt>Beispiel</dt><dd>${esc(z.smart)}</dd>`:''}<dt>Übungen</dt><dd>${M.ex.filter(e=>split(e.zart).includes(z.name)).length}</dd></dl></article>`).join('')}</div>`;
+}
+function bindBz(){document.querySelectorAll('[data-apdf]').forEach(b=>b.onclick=()=>assessPdf(b.dataset.apdf));}
+
+/* ---------- Test-Finder (Blatt „Tests & Fragebögen“): Krankheitsbild + Ziele → Tests, Assessments, Fragebögen ---------- */
+const TARTS=[['Kurzbefund','Kurzbefunde'],['Assessment','Assessments'],['Fragebogen','Fragebögen'],['Test','Spezialtests']];
+const resetT=()=>({kb:'alle',z:[],region:'alle',art:'alle',q:''});
+let TF={...resetT(),...LS.get('tests',null)};
+const kbBase=s=>s.replace(/ \(alle\)$/,'');
+/* 2 = ausdrücklich für dieses Krankheitsbild, 1 = allgemein („alle“), 0 = passt nicht; „… (alle)“ steht für die ganze Gruppe */
+function kbFit(t,kb){
+  if(kb==='alle')return 2;const b=kbBase(kb);
+  if(t.kb.some(k=>k===kb||(kb!==b&&k.startsWith(b))||(/ \(alle\)$/.test(k)&&kb.startsWith(kbBase(k)))))return 2;
+  return t.kb.includes('alle')?1:0;
+}
+const tGoals=()=>{const have=new Set(M.at.flatMap(t=>t.ziel));const bz=M.bz.map(z=>z.name).filter(n=>have.has(n));return[...bz,...[...have].filter(n=>!bz.includes(n))]};
+const tKbs=()=>{const extra=[...new Set(M.at.flatMap(t=>t.kb))].filter(k=>k!=='alle'&&!M.opt.kb.includes(k)).sort((a,b)=>a.localeCompare(b,'de'));return[...M.opt.kb,...extra]};
+/* Angaben, die im Übungsfinder schon eingetragen sind */
+function tFromFinder(){
+  const have=tGoals(),z=[];G.sz.forEach(g=>{if(g&&have.includes(g.k)&&!z.includes(g.k))z.push(g.k)});
+  if(G.pz.some(t=>String(t||'').trim())&&have.includes('Alltagsfunktion'))z.push('Alltagsfunktion');
+  return{kb:F.kb,z};
+}
+function vTests(){
+  if(!M.at.length)return '<h2>Test-Finder</h2><div class="empty">Die verwendete Excel enthält das Blatt „Tests &amp; Fragebögen“ noch nicht.</div>';
+  const ff=tFromFinder(),has1=ff.kb!=='alle'||ff.z.length;
+  return `<h2>Test-Finder</h2><p class="lead">Krankheitsbild wählen und antippen, was du wissen oder messen willst. Die App zeigt die passenden Tests, Assessments und Fragebögen. „PDF öffnen“ holt den Bogen aus OneDrive: beim ersten Mal dort anmelden, der Ordner muss für dich freigegeben sein.</p>
+  <p class="tip">Nach OP oder frischer Fraktur: Provokations-, Stabilitäts- und Krafttests nur mit ärztlicher Freigabe.</p>
+  <section class="label" aria-label="Filter"><div class="fgrid">
+   ${comboHTML('t-kb','Krankheitsbild',TF.kb==='alle'?'':TF.kb,tKbs(),{strict:true,ph:'alle – tippen oder wählen'})}${sel('t-region','Region / Bereich',['alle',...[...new Set(M.at.flatMap(t=>t.region))].sort((a,b)=>a.localeCompare(b,'de'))],TF.region)}${sel('t-art','Art',['alle',...TARTS.map(a=>a[0])],TF.art)}<div class="fld"><label for="t-q">Suche</label><input type="search" id="t-q" class="cbi" value="${esc(TF.q)}" placeholder="z. B. Lachman"></div>
+  </div><div class="hits"><b id="th">0</b><span>Treffer</span></div></section>
+  <h3 style="margin:16px 0 0;font-size:17px">Ziele: Was soll erfasst werden? <small class="n">(mehrere möglich)</small></h3>
+  <div class="vchips" id="tz" role="group" aria-label="Ziele">${tGoals().map(z=>`<button type="button" class="vc${TF.z.includes(z)?' on':''}" data-tz="${esc(z)}" aria-pressed="${TF.z.includes(z)}">${esc(z)}</button>`).join('')}</div>
+  <div class="fact">${has1?`<button class="btn" type="button" id="tTake">Aus Übungsfinder übernehmen: ${esc([ff.kb!=='alle'&&ff.kb,...ff.z].filter(Boolean).join(' · '))}</button>`:''}<button class="btn" type="button" id="tReset">Filter zurücksetzen</button><button class="btn" type="button" id="tCopy">Trefferliste kopieren</button></div>
+  <div id="tr"></div>`;
+}
+// PDFs liegen im OneDrive. Öffnen kann sie nur, wer dort angemeldet ist und Zugriff auf den Ordner hat.
+const OD_KONTO='2625f2a2c43a51ff',OD_ORDNER='Dokumente/Arbeit/Physical Performance/Assesments und Tests';
+const odUrl=p=>{const f=`/personal/${OD_KONTO}/Documents/${OD_ORDNER}`+(p?'/'+p.replace(/\\/g,'/'):'');return 'https://onedrive.live.com/?id='+encodeURIComponent(f)+(p?'&parent='+encodeURIComponent(f.slice(0,f.lastIndexOf('/'))):'')};
+function tCard(t){
+  const app=t.datei.match(/^App:\s*(\w+)/),parts=t.datei.split('\\');
+  return `<article class="card"><div class="ch"><h3>${esc(t.name)}</h3></div>
+  <div class="gbs"><span class="chip">${esc(t.art)}</span>${t.dauer?`<span class="chip">${esc(t.dauer)}</span>`:''}${t.ziel.filter(z=>TF.z.includes(z)).map(z=>`<span class="gbad">${esc(z)}</span>`).join('')}</div>
+  <dl class="kv"><dt>Wofür</dt><dd>${esc(t.wofuer)}</dd>${t.ein?`<dt>Einordnung</dt><dd>${esc(t.ein)}</dd>`:''}<dt>Erfasst</dt><dd>${esc(t.ziel.join(', '))}</dd>${app?'':`<dt>Datei</dt><dd style="overflow-wrap:anywhere">${esc(parts.join(' › '))}</dd>`}</dl>
+  <div class="cf"><span></span>${app&&ASSESS[app[1]]?`<button class="btn" type="button" data-apdf="${app[1]}">Bogen als PDF</button>`:`<a class="btn" href="${esc(odUrl(t.datei))}" target="_blank" rel="noopener noreferrer">PDF öffnen</a>`}</div></article>`;
+}
+let tHits=[];
+function testsUpdate(){
+  LS.set('tests',TF);const q=TF.q.trim().toLowerCase();
+  const L=M.at.map(t=>({t,fit:kbFit(t,TF.kb),n:t.ziel.filter(z=>TF.z.includes(z)).length})).filter(x=>x.fit&&(!TF.z.length||x.n)&&(TF.region==='alle'||x.t.region.includes(TF.region))&&(TF.art==='alle'||x.t.art===TF.art)&&(!q||[x.t.name,x.t.wofuer,x.t.ein,x.t.kb.join(' '),x.t.ziel.join(' '),x.t.datei].join(' ').toLowerCase().includes(q)));
+  L.sort((a,b)=>b.fit-a.fit||b.n-a.n);tHits=L.map(x=>x.t);$('#th').textContent=L.length;
+  const grp=xs=>TARTS.map(([a,pl])=>{const g=xs.filter(x=>x.t.art===a);return g.length?`<h3 style="margin:22px 0 10px">${pl} <small class="n">${g.length}</small></h3><div class="cards">${g.map(x=>tCard(x.t)).join('')}</div>`:''}).join('');
+  const sp=L.filter(x=>x.fit===2),ge=L.filter(x=>x.fit===1);
+  const ph=TF.kb==='alle'?[]:[...new Set(M.kb.filter(r=>kbOption(c(r,0))===TF.kb).flatMap(r=>r.join(' ').match(/\bT\d{2}\b/g)||[]))].filter(n=>M.testMap[n]).sort();
+  $('#tr').innerHTML=(sp.length?grp(sp):L.length?'<p class="n" style="margin-top:18px">Für diese Auswahl gibt es nur allgemeine Bögen.</p>':'<div class="empty">Kein passender Test. Ein Ziel abwählen oder einen Filter auf „alle“ setzen.</div>')
+    +(ge.length?`<details class="phinfo" style="margin-top:22px"${sp.length?'':' open'}><summary>Bei jedem Krankheitsbild einsetzbar (${ge.length})</summary><div class="in">${grp(ge)}</div></details>`:'')
+    +(ph.length?`<h3 style="margin:22px 0 10px">Phasentests aus der Übungsbatterie <small class="n">zum Phasenwechsel bei ${esc(TF.kb)}</small></h3><ul class="exl">${ph.map(n=>`<li>${lk(n)} ${esc(c(M.testMap[n],1))}</li>`).join('')}</ul>`:'');
+}
+function bindTests(){
+  if(!M.at.length)return;
+  const kb=$('#t-kb');
+  kb.addEventListener('pick',e=>{TF.kb=e.detail;if(TF.kb==='alle')kb.value='';testsUpdate()});
+  kb.addEventListener('commit',()=>{const v=kb.value.trim(),m=v?tKbs().find(o=>o.toLowerCase()===v.toLowerCase()):'alle';
+    if(!m){toast('Krankheitsbild „'+v+'“ nicht gefunden');kb.value=TF.kb==='alle'?'':TF.kb;return}
+    kb.value=m==='alle'?'':m;if(m!==TF.kb){TF.kb=m;testsUpdate()}});
+  ['region','art'].forEach(k=>$('#t-'+k).addEventListener('change',e=>{TF[k]=e.target.value;testsUpdate()}));
+  $('#t-q').addEventListener('input',e=>{TF.q=e.target.value;testsUpdate()});
+  $('#tz').addEventListener('click',e=>{const b=e.target.closest('[data-tz]');if(!b)return;const z=b.dataset.tz,on=!TF.z.includes(z);TF.z=on?[...TF.z,z]:TF.z.filter(x=>x!==z);b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);testsUpdate()});
+  const tk=$('#tTake');if(tk)tk.onclick=()=>{TF={...resetT(),...tFromFinder()};render()};
+  $('#tReset').onclick=()=>{TF=resetT();render()};
+  $('#tCopy').onclick=()=>copy(tHits.map(t=>`${t.art}: ${t.name}${t.dauer?' ('+t.dauer+')':''} – ${t.wofuer}`).join('\n'),'Trefferliste kopiert');
+  $('#tr').addEventListener('click',e=>{const a=e.target.closest('[data-apdf]');if(a)return assessPdf(a.dataset.apdf);});
+  testsUpdate();
+}
+
+/* ---------- Detailfenster ---------- */
+const dlg=$('#dlg');
+function openModal(head,body){$('#dh').innerHTML=head;$('#db').innerHTML=body;if(!dlg.open){dlg.showModal?dlg.showModal():dlg.setAttribute('open','')}$('#db').scrollTop=0;dlg.scrollTop=0}
+function openEx(nr){
+  const e=M.exMap[nr];if(!e)return;
+  const rows=FK.map((k,i)=>{if(['nr','name'].includes(k))return'';let v;
+    if(k==='phase')v=phases(e.phase)+' '+esc(e.phase);else if(k==='irr')v=irr(e.irr);else if(k==='kb')v=`<details><summary>${split(e.kb).length} Krankheitsbilder anzeigen</summary>${chips(e.kb)}</details>`;else if(k==='dos')v='<b>'+esc(e.dos)+'</b>';else v=lk(e[k]);
+    return `<dt>${lbl(i)}</dt><dd>${v}</dd>`}).join('');
+  openModal(`<span class="nr" style="font-size:18px">${esc(e.nr)}</span><h3>${esc(e.name)}</h3>`,`<dl class="kv">${rows}</dl><div class="cf" style="margin-top:16px"><span></span>${addBtn(e.nr)}</div>`);
+}
+function openTest(t){const r=M.testMap[t];if(!r)return;const H=M.testH;openModal(`<span class="nr" style="font-size:18px">${esc(t)}</span><h3>${esc(c(r,1))}</h3>`,`<dl class="kv">${H.slice(2).map((h,i)=>`<dt>${esc(h)}</dt><dd>${lk(c(r,i+2))}</dd>`).join('')}</dl>`)}
+function openSrc(k){const r=M.srcMap[k];if(!r)return;const H=M.srcH;openModal(`<h3>${esc(k)}</h3>`,`<p>${esc(c(r,1))}</p><dl class="kv"><dt>${esc(H[2]||'Prüfung')}</dt><dd>${esc(c(r,2))}</dd></dl>`)}
+$('#dx').onclick=()=>dlg.close();
+dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
+
+/* ---------- Kopieren ---------- */
+async function copy(t,msg){
+  if(!t){toast('Nichts zu kopieren');return}
+  try{await navigator.clipboard.writeText(t);toast(msg)}catch(e){openModal('<h3>Zum Kopieren markieren</h3>',`<textarea style="width:100%;min-height:260px;font:inherit;font-size:15px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:var(--ink)" readonly>${esc(t)}</textarea>`);setTimeout(()=>{const ta=$('#db textarea');ta&&ta.select()},50)}
+}
+
+/* ---------- Router ---------- */
+const VIEWS={finder:[vFinder,bindFinder],tests:[vTests,bindTests],batterie:[vBatt,bindBatt],krankheitsbilder:[vKB,bindKB],
+  phasentests:[()=>vTable('Phasentests','Tests und Kriterien zur Zuordnung und zum Phasenwechsel. Grenzwerte je Krankheitsbild stehen im Reiter Krankheitsbilder.',M.testH,M.tests,'t',[4]),()=>bindTable('t',M.tests.length)],
+  adl:[vADL,()=>{}],legende:[vLeg,()=>{}],
+  befundziele:[vBz,bindBz],
+  quellen:[()=>vTable('Quellen','Kurzbelege, wie sie in den Reitern verwendet werden, mit vollständiger Angabe und Prüfvermerk.',M.srcH,M.src,'q',[]),()=>bindTable('q',M.src.length)],
+  plan:[vPlan,bindPlan]};
+let cur='finder';
+function render(){
+  const h=location.hash.slice(1);cur=VIEWS[h]?h:'finder';
+  document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===cur));
+  const v=$('#view').cloneNode(false);$('#view').replaceWith(v);
+  v.innerHTML=VIEWS[cur][0]();VIEWS[cur][1]();
+  const on=$('#nav a.on');on&&on.scrollIntoView({block:'nearest',inline:'nearest'});
+}
+addEventListener('hashchange',()=>{render();scrollTo({top:0})});
+
+/* globale Klicks */
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-e],[data-t],[data-s],[data-add],[data-go],[data-adl],[data-rm],[data-up]');if(!t)return;
+  const d=t.dataset;
+  if(d.add){e.stopPropagation();const i=plan.findIndex(p=>p.nr===d.add);if(i>=0){plan.splice(i,1);toast('Aus dem Plan entfernt')}else{plan.push({nr:d.add,sec:defSec(M.exMap[d.add])});toast('Zum Plan hinzugefügt')}savePlan();document.querySelectorAll(`[data-add="${d.add}"]`).forEach(b=>b.outerHTML=addBtn(d.add));if(cur==='plan')render();return}
+  if(d.rm){plan=plan.filter(p=>p.nr!==d.rm);savePlan();render();return}
+  if(d.up){const i=plan.findIndex(p=>p.nr===d.up),s=plan[i].sec;for(let j=i-1;j>=0;j--)if(plan[j].sec===s){[plan[j],plan[i]]=[plan[i],plan[j]];break}savePlan();render();return}
+  if(d.e)return openEx(d.e);if(d.t)return openTest(d.t);if(d.s)return openSrc(d.s);
+  if(d.go){F={...F,kb:d.go,phase:M.opt.phase.includes(d.ph)?d.ph:'alle'};LS.set('finder',F);dlg.open&&dlg.close();location.hash='finder';render();return}
+  if(d.adl){initGoals();let i=G.pz.findIndex(x=>String(x||'').trim().toLowerCase()===d.adl.toLowerCase());if(i<0){i=G.pz.findIndex(x=>!String(x||'').trim());if(i<0){toast('Schon 3 Patientenziele eingetragen');return}G.pz[i]=d.adl;saveGoals()}F.view='p'+i;LS.set('finder',F);location.hash='finder';render();toast('Als Patientenziel '+(i+1)+' übernommen');return}
+});
+
+/* Drucken: im eingebetteten Rahmen (Claude-Artefakt) nicht verfügbar */
+const framed=(()=>{try{return window.self!==window.top}catch(e){return true}})();
+if(framed)$('#bPrint').hidden=true;
+$('#bPrint').onclick=()=>{try{window.print()}catch(e){}};
+
+/* ---------- Laden / Importieren ---------- */
+function setData(S,meta){
+  M=build(S);mkLinker();
+  F=LS.get('finder',null)||{...M.finder.def};
+  F={...resetF(),...F};for(const k of FKEYS)if(!M.opt[k]||!M.opt[k].includes(F[k]))F[k]='alle';initGoals();
+  savePlan();
+  $('#navBz').hidden=!M.bz.length;
+  $('#stand').textContent=meta.label.replace('{N}',M.ex.length);$('#src').textContent=meta.src;$('#bReset').hidden=!meta.imported;
+  render();
+}
+const tag=ms=>ms?new Date(ms).toLocaleDateString('de-DE'):'unbekannt';
+async function fetchCentral(){
+  const r=await fetch(XLSX,{cache:'no-cache'});if(!r.ok)throw new Error('Die zentrale Excel-Datei ('+XLSX+') ist nicht erreichbar.');
+  return parseXlsx(await r.arrayBuffer());
+}
+function useCentral(S){
+  setData(S,{label:`{N} Übungen · Excel-Stand ${tag(S.__mod)}`,src:'Datenbasis: zentrale Excel-Datei (Stand '+tag(S.__mod)+'). Neue Fassungen werden beim Öffnen mit Internet automatisch geladen.',imported:false});
+}
+async function boot(){
+  try{
+    let imp=LS.get('import',null),S=null,err=null;
+    try{S=await fetchCentral()}catch(e){err=e}
+    /* Ist die zentrale Excel gleich alt oder neuer als eine lokal geladene, gilt die zentrale */
+    const dt=s=>{const m=String(s||'').match(/(\d{1,2})\.(\d{1,2})\.(\d{4})/);return m?new Date(+m[3],m[2]-1,+m[1]).getTime():0};
+    if(imp&&S&&S.__mod>=(imp.mod||dt(imp.when))){LS.del('import');imp=null;setTimeout(()=>toast('Zentrale Excel (Stand '+tag(S.__mod)+') ersetzt die früher eingelesene.'),600)}
+    if(imp&&imp.sheets){try{setData(imp.sheets,{label:`{N} Übungen · importiert ${imp.when}`,src:`Datenbasis: importierte Datei „${imp.name}“ vom ${imp.when} (nur auf diesem Gerät gespeichert).`,imported:true});return}catch(e){LS.del('import')}}
+    if(!S)throw err;
+    useCentral(S);
+  }catch(err){$('#view').innerHTML=`<div class="empty"><b>Daten konnten nicht geladen werden.</b><br>${esc(err.message)}</div>`}
+}
+$('#bImport').onclick=()=>$('#file').click();
+$('#file').addEventListener('change',async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{
+    const S=await parseXlsx(await f.arrayBuffer());build(S);
+    const when=new Date().toLocaleDateString('de-DE');
+    const ok=LS.set('import',{sheets:S,name:f.name,when,mod:S.__mod});
+    setData(S,{label:`{N} Übungen · importiert ${when}`,src:`Datenbasis: importierte Datei „${f.name}“ vom ${when}`+(ok?' (nur auf diesem Gerät gespeichert).':' (konnte nicht gespeichert werden, gilt bis zum Neuladen).'),imported:true});
+    toast('Excel eingelesen');
+  }catch(err){toast('Fehler: '+err.message)}
+  e.target.value='';
+});
+$('#bReset').onclick=async()=>{try{const S=await fetchCentral();LS.del('import');useCentral(S);toast('Zentrale Daten aktiv')}catch(err){toast('Fehler: '+err.message)}};
+document.addEventListener('keydown',e=>{if(e.key==='z'&&(e.ctrlKey||e.metaKey)&&undo&&cur==='plan'&&!dlg.open){if(Array.isArray(undo))plan=undo;else{plan=undo.plan;G=undo.G;saveGoals()}undo=null;savePlan();render();toast('Plan wiederhergestellt')}});
+boot();
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(function(){})}
+}
+</script>
+</body>
+</html>
