@@ -1,9 +1,10 @@
-// Service Worker: hält die App offline verfügbar. Version wird beim Build gesetzt.
-const CACHE = 'kgg-20261220-115109';
-const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
+// Service Worker: lädt mit Internet immer die neueste Fassung von GitHub, ohne Internet die zuletzt gespeicherte.
+const CACHE = 'kgg-20270101-094422';
+const FILES = ['./', './index.html', './uebungsbatterie.xlsx', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
+const WAIT = 5000; // ms, danach gespeicherte Fassung zeigen (schlechtes WLAN)
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
@@ -12,14 +13,27 @@ self.addEventListener('activate', e => {
     .then(() => self.clients.claim()));
 });
 
-// Zuerst aus dem Speicher (sofort, auch offline), im Hintergrund aktualisieren
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
-  e.respondWith(caches.open(CACHE).then(async cache => {
-    const hit = await cache.match(req, { ignoreSearch: true }) ||
-      (req.mode === 'navigate' ? await cache.match('./index.html') : undefined);
-    const net = fetch(req).then(res => { if (res.ok) cache.put(req, res.clone()); return res; }).catch(() => hit);
-    return hit || net;
+  const nav = req.mode === 'navigate';
+  const net = caches.open(CACHE).then(cache => fetch(nav ? req.url : req, { cache: 'no-cache' }).then(res => {
+    if (res.ok) { const copy = res.clone(); return cache.put(nav ? './index.html' : req, copy).then(() => res); }
+    return res;
   }));
+  e.waitUntil(net.catch(() => {}));
+  e.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    const saved = () => cache.match(nav ? './index.html' : req, { ignoreSearch: true });
+    const late = new Promise(r => setTimeout(r, WAIT)).then(saved);
+    try {
+      const res = await Promise.race([net, late.then(hit => hit || net)]);
+      if (res.ok) return res;
+      return (await saved()) || res;
+    } catch (err) {
+      const hit = await saved();
+      if (hit) return hit;
+      throw err;
+    }
+  })());
 });
